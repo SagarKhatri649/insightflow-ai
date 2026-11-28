@@ -500,7 +500,14 @@ async function fetchSupadataTranscript(
   throw new TranscriptRequestError(failure.message, failure.code);
 }
 
-async function fetchVideoTitle(canonicalUrl: string): Promise<string | null> {
+type VideoMetadata = {
+  title: string | null;
+  channelName: string | null;
+};
+
+async function fetchVideoMetadata(
+  canonicalUrl: string,
+): Promise<VideoMetadata> {
   try {
     const response = await fetch(
       `https://www.youtube.com/oembed?url=${encodeURIComponent(
@@ -510,25 +517,42 @@ async function fetchVideoTitle(canonicalUrl: string): Promise<string | null> {
     );
 
     if (!response.ok) {
-      return null;
+      return { title: null, channelName: null };
     }
 
     const data: unknown = await response.json();
 
     if (typeof data !== "object" || data === null) {
-      return null;
+      return { title: null, channelName: null };
     }
 
     const title = (data as { title?: unknown }).title;
+    const authorName = (data as { author_name?: unknown }).author_name;
 
-    if (typeof title !== "string") {
-      return null;
-    }
-
-    return title.trim() || null;
+    return {
+      title: typeof title === "string" ? title.trim() || null : null,
+      channelName:
+        typeof authorName === "string" ? authorName.trim() || null : null,
+    };
   } catch {
-    return null;
+    return { title: null, channelName: null };
   }
+}
+
+const YOUTUBE_VIDEO_ID_INDEX = "workspace_items_user_youtube_video_id_idx";
+
+function isDuplicateYouTubeImport(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+
+  const code = (error as { code?: unknown }).code;
+  const constraint = (error as { constraint?: unknown }).constraint;
+
+  return (
+    code === "23505" &&
+    (constraint === undefined || constraint === YOUTUBE_VIDEO_ID_INDEX)
+  );
 }
 
 /**
@@ -585,8 +609,11 @@ export async function importYouTubeTranscriptAction({
       SELECT id
       FROM workspace_items
       WHERE user_id = ${user.id}
-        AND file_url = ${parsed.canonicalUrl}
         AND status <> 'failed'
+        AND (
+          youtube_video_id = ${parsed.videoId}
+          OR file_url = ${parsed.canonicalUrl}
+        )
       ORDER BY created_at DESC
       LIMIT 1
     `;
@@ -606,7 +633,7 @@ export async function importYouTubeTranscriptAction({
     };
   }
 
-  const titlePromise = fetchVideoTitle(parsed.canonicalUrl);
+  const metadataPromise = fetchVideoMetadata(parsed.canonicalUrl);
 
   try {
     const { transcript, source } = await fetchSupadataTranscript(
@@ -619,8 +646,10 @@ export async function importYouTubeTranscriptAction({
       source,
     });
 
-    const title = (await titlePromise)?.slice(0, MAX_FILE_NAME_CHARS).trim();
+    const metadata = await metadataPromise;
+    const title = metadata.title?.slice(0, MAX_FILE_NAME_CHARS).trim();
     const fileName = title || `YouTube video ${parsed.videoId}`;
+    const channelName = metadata.channelName;
 
     let workspaceItemId: string | undefined;
 
@@ -632,7 +661,9 @@ export async function importYouTubeTranscriptAction({
           file_url,
           file_type,
           transcript,
-          status
+          status,
+          youtube_video_id,
+          youtube_channel_name
         )
         VALUES (
           ${user.id},
@@ -640,13 +671,40 @@ export async function importYouTubeTranscriptAction({
           ${parsed.canonicalUrl},
           'video/youtube',
           ${transcript},
-          'transcribed'
+          'transcribed',
+          ${parsed.videoId},
+          ${channelName}
         )
         RETURNING id
       `;
 
       workspaceItemId = workspaceItem?.id;
     } catch (error) {
+      if (isDuplicateYouTubeImport(error)) {
+        try {
+          const [existingItem] = await sql`
+            SELECT id
+            FROM workspace_items
+            WHERE user_id = ${user.id}
+              AND youtube_video_id = ${parsed.videoId}
+            ORDER BY created_at DESC
+            LIMIT 1
+          `;
+
+          if (existingItem?.id) {
+            console.info("[youtube-import] insert:conflict", {
+              resolved: true,
+            });
+            return { success: true, workspaceItemId: existingItem.id };
+          }
+        } catch (lookupError) {
+          console.error(
+            "Failed to resolve duplicate YouTube import:",
+            lookupError,
+          );
+        }
+      }
+
       console.error("Failed to save imported workspace item:", error);
       return { success: false, message: "Failed to save the imported video" };
     }
