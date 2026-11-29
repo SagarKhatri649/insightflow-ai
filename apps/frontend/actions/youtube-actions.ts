@@ -8,6 +8,7 @@ import { parseYouTubeUrl } from "@/lib/youtube";
 
 const SUPADATA_TRANSCRIPT_ENDPOINT = "https://api.supadata.ai/v1/transcript";
 const SUPADATA_TRANSCRIPT_MODE = "auto";
+const SUPADATA_TRANSCRIPT_LANG = "en";
 // Supadata documents AI generation taking up to ~100s synchronously and async
 // jobs for long videos. This budget assumes the deployed function can run for
 // roughly 250s or more (the Vercel fluid-compute default is 300s). Confirm the
@@ -33,6 +34,14 @@ type NormalizedTranscript =
 type FetchedTranscript = {
   transcript: string;
   source: "sync" | "job";
+  lang: string | null;
+  availableLangs: string[];
+};
+
+type PolledTranscript = {
+  transcript: string;
+  lang: string | null;
+  availableLangs: string[];
 };
 
 type ProviderFailure = {
@@ -72,6 +81,10 @@ function timeoutMessage() {
 
 function providerFailureMessage() {
   return "Could not retrieve a transcript right now. Please try again in a moment.";
+}
+
+function nonEnglishTranscriptMessage() {
+  return "This video doesn't have an English transcript, so it can't be imported.";
 }
 
 /**
@@ -284,6 +297,35 @@ function readContent(data: unknown): unknown {
   return (data as { content?: unknown }).content;
 }
 
+function readTranscriptLang(data: unknown): string | null {
+  if (typeof data !== "object" || data === null) {
+    return null;
+  }
+
+  const lang = (data as { lang?: unknown }).lang;
+
+  return typeof lang === "string" && lang.trim() ? lang.trim() : null;
+}
+
+function readAvailableLangs(data: unknown): string[] {
+  if (typeof data !== "object" || data === null) {
+    return [];
+  }
+
+  const langs = (data as { availableLangs?: unknown }).availableLangs;
+
+  return Array.isArray(langs)
+    ? langs.filter((lang): lang is string => typeof lang === "string")
+    : [];
+}
+
+/**
+ * Accepts `en` and regional variants such as `en-US` or `en-GB`.
+ */
+function isEnglishLang(lang: string | null): boolean {
+  return lang !== null && /^en(-|$)/i.test(lang);
+}
+
 function readJobId(data: unknown): string | null {
   if (typeof data !== "object" || data === null) {
     return null;
@@ -363,7 +405,7 @@ async function pollTranscriptJob(
   jobId: string,
   apiKey: string,
   deadline: number,
-): Promise<string> {
+): Promise<PolledTranscript> {
   const jobEndpoint = new URL(
     `${SUPADATA_TRANSCRIPT_ENDPOINT}/${encodeURIComponent(jobId)}`,
   );
@@ -405,14 +447,20 @@ async function pollTranscriptJob(
     }
 
     const status = readJobStatus(data);
+    const lang = readTranscriptLang(data);
 
     console.info("[youtube-import] supadata:job", {
       status: status ?? "unknown",
       poll,
+      lang,
     });
 
     if (status === "completed") {
-      return validateTranscriptContent(readContent(data));
+      return {
+        transcript: validateTranscriptContent(readContent(data)),
+        lang,
+        availableLangs: readAvailableLangs(data),
+      };
     }
 
     if (status === "failed") {
@@ -448,9 +496,11 @@ async function fetchSupadataTranscript(
   endpoint.searchParams.set("url", canonicalUrl);
   endpoint.searchParams.set("text", "true");
   endpoint.searchParams.set("mode", SUPADATA_TRANSCRIPT_MODE);
+  endpoint.searchParams.set("lang", SUPADATA_TRANSCRIPT_LANG);
 
   console.info("[youtube-import] supadata:request", {
     mode: SUPADATA_TRANSCRIPT_MODE,
+    lang: SUPADATA_TRANSCRIPT_LANG,
   });
 
   const supadataStartedAt = Date.now();
@@ -466,12 +516,16 @@ async function fetchSupadataTranscript(
     status: response.status,
     durationMs: Date.now() - supadataStartedAt,
     billableRequests: readBillableRequests(response),
+    lang: readTranscriptLang(data),
+    availableLangs: readAvailableLangs(data),
   });
 
   if (response.status === 200) {
     return {
       transcript: validateTranscriptContent(readContent(data)),
       source: "sync",
+      lang: readTranscriptLang(data),
+      availableLangs: readAvailableLangs(data),
     };
   }
 
@@ -487,10 +541,9 @@ async function fetchSupadataTranscript(
 
     console.info("[youtube-import] supadata:job-created");
 
-    return {
-      transcript: await pollTranscriptJob(jobId, apiKey, deadline),
-      source: "job",
-    };
+    const job = await pollTranscriptJob(jobId, apiKey, deadline);
+
+    return { ...job, source: "job" };
   }
 
   const failure = providerFailureFromStatus(
@@ -636,14 +689,28 @@ export async function importYouTubeTranscriptAction({
   const metadataPromise = fetchVideoMetadata(parsed.canonicalUrl);
 
   try {
-    const { transcript, source } = await fetchSupadataTranscript(
-      parsed.canonicalUrl,
-      apiKey,
-    );
+    const { transcript, source, lang, availableLangs } =
+      await fetchSupadataTranscript(parsed.canonicalUrl, apiKey);
+
+    if (lang === null) {
+      console.info("[youtube-import] transcript:lang-missing");
+    } else if (!isEnglishLang(lang)) {
+      console.info("[youtube-import] transcript:lang-rejected", {
+        lang,
+        availableLangs,
+      });
+
+      throw new TranscriptRequestError(
+        nonEnglishTranscriptMessage(),
+        "non-english-transcript",
+      );
+    }
 
     console.info("[youtube-import] transcript:validated", {
       characters: transcript.length,
       source,
+      lang,
+      availableLangs,
     });
 
     const metadata = await metadataPromise;
