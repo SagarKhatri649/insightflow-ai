@@ -2,6 +2,7 @@
 "use server";
 
 import { currentUser } from "@clerk/nextjs/server";
+import type OpenAI from "openai";
 import openai from "@/lib/openai";
 import getDbConnection from "@/lib/db";
 import { splitTranscript } from "@/lib/transcript";
@@ -238,6 +239,44 @@ export async function transcribeUploadedFile({
 }
 
 /**
+ * Thrown when a model response is not safe to treat as a complete summary:
+ * a missing choice, a missing finish reason, or any reason other than "stop"
+ * (for example "length" when the token cap was hit, or "content_filter").
+ */
+class IncompleteCompletionError extends Error {
+  constructor(readonly reason: string) {
+    super(`Summary completion did not finish normally: ${reason}.`);
+    this.name = "IncompleteCompletionError";
+  }
+}
+
+/**
+ * Extracts trimmed content from a completion only when the model stopped
+ * normally, so truncated or filtered output is never treated as a summary.
+ * Empty content is still returned as an empty string; callers keep their
+ * existing empty-result handling.
+ */
+function readSummaryCompletion(
+  completion: OpenAI.Chat.Completions.ChatCompletion,
+): string {
+  const choice = completion.choices[0];
+
+  if (!choice) {
+    throw new IncompleteCompletionError("no choices were returned");
+  }
+
+  if (choice.finish_reason !== "stop") {
+    throw new IncompleteCompletionError(
+      choice.finish_reason
+        ? `finish_reason was "${choice.finish_reason}"`
+        : "finish_reason was missing",
+    );
+  }
+
+  return choice.message?.content?.trim() ?? "";
+}
+
+/**
  * Calls GPT to produce a 25%-length summary and 5–10 key points
  * under Markdown headings, given the raw transcript.
  */
@@ -278,7 +317,7 @@ ${transcript}`,
       },
     ],
   });
-  return completion.choices[0]?.message?.content?.trim() ?? "";
+  return readSummaryCompletion(completion);
 }
 
 /**
@@ -500,7 +539,7 @@ async function generateSummaryFromTranscript(
     { timeout: SUMMARY_CALL_TIMEOUT_MS, maxRetries: 1 },
   );
 
-  return completion.choices[0]?.message?.content?.trim() ?? "";
+  return readSummaryCompletion(completion);
 }
 
 /**
@@ -540,7 +579,7 @@ ${chunkText}`,
     { timeout: SUMMARY_CALL_TIMEOUT_MS, maxRetries: 1, signal },
   );
 
-  const notes = completion.choices[0]?.message?.content?.trim() ?? "";
+  const notes = readSummaryCompletion(completion);
   if (!notes) {
     throw new Error("Summary notes returned an empty result");
   }
@@ -578,7 +617,7 @@ async function reduceChunkNotes(
     { timeout: SUMMARY_CALL_TIMEOUT_MS, maxRetries: 1 },
   );
 
-  return completion.choices[0]?.message?.content?.trim() ?? "";
+  return readSummaryCompletion(completion);
 }
 
 /**
@@ -759,6 +798,16 @@ export async function generateWorkspaceItemSummaryAction({
 
     return { success: false, message: "Workspace item not found" };
   } catch (error) {
+    if (error instanceof IncompleteCompletionError) {
+      // A truncated or filtered completion must never be saved as a summary.
+      console.error("Incomplete summary completion:", error.message);
+      return {
+        success: false,
+        message:
+          "The summary was cut off before it finished. Please try again.",
+      };
+    }
+
     // Provider and database failures are logged server-side and surfaced as a
     // generic, retry-friendly message. status/transcript stay untouched.
     console.error("Failed to generate workspace item summary:", error);

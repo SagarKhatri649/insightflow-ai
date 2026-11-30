@@ -398,7 +398,7 @@ Rules:
 - Answer the user's question using only information supported by the supplied transcript or saved summary.
 - If the supplied content does not contain enough information to answer, say so clearly and briefly (for example: "${insufficientInformationExample}"). Do not speculate.
 - Never invent names, facts, timestamps, quotes, or events that are not in the supplied content.
-- Keep answers concise and in plain text.${coverageRule}`,
+- Keep answers concise. Simple Markdown is welcome: use **bold** for emphasis and ordered or unordered lists for steps and takeaways. Do not use tables, links, raw HTML, or code blocks.${coverageRule}`,
     },
     ...(metadata ? [{ role: "user" as const, content: metadata }] : []),
     {

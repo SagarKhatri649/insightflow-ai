@@ -6,6 +6,7 @@
 import fs from "fs";
 import path from "path";
 import PDFDocument from "pdfkit";
+import { parseMarkdown, tokenizeInline } from "./markdown";
 
 /**
  * InsightFlow emerald palette, kept in sync with the web UI.
@@ -162,79 +163,18 @@ function drawSectionHeading(doc: PDFKit.PDFDocument, heading: string): void {
   doc.moveDown(1);
 }
 
-type SummaryBlock =
-  | { kind: "heading"; text: string }
-  | { kind: "paragraph"; text: string }
-  | { kind: "bullet"; text: string }
-  | { kind: "ordered"; number: number; text: string };
-
-/**
- * Splits text into regular/bold segments at Markdown **bold** markers so they
- * can be drawn with real bold glyphs instead of literal asterisks. Unmatched
- * asterisks are left untouched.
- */
-export function splitInlineBold(
-  text: string,
-): Array<{ text: string; bold: boolean }> {
-  const parts: Array<{ text: string; bold: boolean }> = [];
-
-  for (const [index, segment] of text.split(/\*\*(.+?)\*\*/g).entries()) {
-    if (!segment) continue;
-    parts.push({ text: segment, bold: index % 2 === 1 });
-  }
-
-  return parts.length > 0 ? parts : [{ text, bold: false }];
-}
-
-/**
- * Parses the limited Markdown shape the summary model is prompted to emit
- * (## headings, plain paragraphs and • bullets) — the same contract as the
- * in-app renderer in summary-section.tsx.
- */
-export function parseSummaryMarkdown(summary: string): SummaryBlock[] {
-  const blocks: SummaryBlock[] = [];
-
-  for (const rawLine of summary.split("\n")) {
-    const line = rawLine.trim();
-    if (!line) continue;
-
-    if (line.startsWith("##")) {
-      blocks.push({ kind: "heading", text: line.replace(/^#+\s*/, "") });
-      continue;
-    }
-
-    if (/^[•\-*]\s+/.test(line)) {
-      blocks.push({ kind: "bullet", text: line.replace(/^[•\-*]\s+/, "") });
-      continue;
-    }
-
-    const orderedMatch = /^(\d+)[.)]\s+(.*)$/.exec(line);
-    if (orderedMatch) {
-      blocks.push({
-        kind: "ordered",
-        number: Number.parseInt(orderedMatch[1], 10),
-        text: orderedMatch[2],
-      });
-      continue;
-    }
-
-    blocks.push({ kind: "paragraph", text: line });
-  }
-
-  return blocks;
-}
-
 /**
  * Draws text with real bold segments at Markdown **bold** markers, using
- * PDFKit's continued-text flow. Non-empty segments only; the final segment
- * closes the line so paragraphGap applies.
+ * PDFKit's continued-text flow. Italic text is drawn in the regular font with
+ * its markers removed, because no oblique font is registered. Non-empty
+ * segments only; the final segment closes the line so paragraphGap applies.
  */
 function drawInlineText(
   doc: PDFKit.PDFDocument,
   text: string,
   options: { x: number; width: number; lineGap: number; paragraphGap: number },
 ): void {
-  const parts = splitInlineBold(text);
+  const parts = tokenizeInline(text);
 
   parts.forEach((part, index) => {
     const isLast = index === parts.length - 1;
@@ -262,7 +202,9 @@ function drawSummary(doc: PDFKit.PDFDocument, summary: string): void {
 
   drawSectionHeading(doc, "AI Summary");
 
-  const blocks = parseSummaryMarkdown(summary);
+  // The PDF already prints an "AI Summary" heading, so drop a redundant
+  // leading "Summary" heading from the stored content.
+  const blocks = parseMarkdown(summary, { dropLeadingSummaryHeading: true });
 
   for (const block of blocks) {
     // Keep block-level content from being split awkwardly across pages.

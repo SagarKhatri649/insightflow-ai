@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/sonner";
+import MarkdownContent from "@/components/videos/markdown-content";
 import {
   askTranscriptQuestionAction,
   getChatMessagesAction,
@@ -51,10 +52,21 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 /**
- * Renders one chat message as plain text with preserved line breaks. No
+ * Renders one chat message. Assistant answers support simple Markdown (bold,
+ * lists); user messages stay plain text with preserved line breaks. No
  * dangerouslySetInnerHTML — AI output is never treated as HTML.
  */
 function ChatMessageBody({ message }: { message: ChatMessage }) {
+  if (message.role === "assistant") {
+    return (
+      <MarkdownContent
+        content={message.content}
+        variant="answer"
+        className="break-words text-sm leading-7 sm:text-base"
+      />
+    );
+  }
+
   return (
     <div className="whitespace-pre-wrap break-words text-sm leading-7 sm:text-base">
       {message.content}
@@ -465,9 +477,11 @@ export default function ChatPanel({
                             </div>
                           </div>
                         ) : state.status === "ready" ? (
-                          <div className="whitespace-pre-wrap break-words text-sm leading-7 text-[#3c4043] sm:text-base">
-                            {state.answer}
-                          </div>
+                          <MarkdownContent
+                            content={state.answer ?? ""}
+                            variant="answer"
+                            className="break-words text-sm leading-7 text-[#3c4043] sm:text-base"
+                          />
                         ) : null}
                       </div>
                     </div>
