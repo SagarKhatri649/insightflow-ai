@@ -84,7 +84,7 @@ const STOPWORDS = new Set([
 ]);
 
 const BROAD_QUESTION_PATTERN =
-  /\b(summar(?:y|ize|ise|ized|ised|izing|ising)|overview|main (?:points?|ideas?|takeaways?)|key (?:points?|takeaways?|ideas?)|what is (?:this|the) (?:video|transcript|recording|talk) about|tl;?dr)\b/i;
+  /\b(summar(?:y|ize|ise|ized|ised|izing|ising)|overview|recap|gist|tl;?dr|walk (?:me )?through|run (?:me )?through|main (?:points?|ideas?|takeaways?|themes?|arguments?|topics?)|key (?:points?|takeaways?|ideas?|themes?|arguments?)|what is (?:this|the) (?:video|transcript|recording|talk) about|what(?:'s| is) this (?:video|transcript|recording|talk) about|tell me (?:everything|what (?:this|the) (?:video|transcript|recording|talk) is about)|what should i know)\b/i;
 
 /** Matches characters that need special handling when choosing chunk ends. */
 function isHighSurrogate(code: number): boolean {
@@ -204,10 +204,51 @@ function normalize(value: string): string {
   return value.normalize("NFKC").toLowerCase();
 }
 
+/** Consonants that are commonly doubled before "-ing"/"-ed". */
+const DOUBLED_FINAL_CONSONANT = /([bdgmnprt])\1$/;
+
+/**
+ * Conservative stemming for plain ASCII words: undoes simple plural and
+ * present/past verb suffixes. Deliberately small; irregular forms are left
+ * alone rather than guessed at, and non-ASCII words are never touched.
+ */
+function normalizeAsciiWord(word: string): string {
+  let base: string;
+
+  if (word.length > 4 && word.endsWith("ies")) {
+    base = `${word.slice(0, -3)}y`;
+  } else if (word.length > 4 && word.endsWith("ing")) {
+    base = word.slice(0, -3);
+  } else if (word.length > 4 && word.endsWith("ed")) {
+    base = word.slice(0, -2);
+  } else if (
+    word.length > 4 &&
+    word.endsWith("es") &&
+    /(?:s|x|z|ch|sh)$/.test(word.slice(0, -2))
+  ) {
+    base = word.slice(0, -2);
+  } else if (
+    word.length > 3 &&
+    word.endsWith("s") &&
+    !/(?:ss|us|is)$/.test(word)
+  ) {
+    base = word.slice(0, -1);
+  } else {
+    return word;
+  }
+
+  // "running" -> "runn" -> "run"; legitimate doubles like "call" are left
+  // alone because their final consonant is not in the doubled set above.
+  base = base.replace(DOUBLED_FINAL_CONSONANT, "$1");
+
+  return base.length >= 2 ? base : word;
+}
+
 /**
  * Extracts comparable terms. Splits on any run of non-letter/number
- * characters, drops English stopwords and single ASCII letters, and adds
- * bigrams for CJK-style runs so text without spaces can still match.
+ * characters, drops English stopwords and single ASCII letters, applies
+ * conservative suffix normalization to ASCII words, and adds bigrams for
+ * CJK-style runs so text without spaces can still match.
  */
 function tokenize(value: string): string[] {
   const terms: string[] = [];
@@ -219,7 +260,7 @@ function tokenize(value: string): string[] {
 
     if (/^[a-z]+$/.test(token)) {
       if (token.length >= 2 && !STOPWORDS.has(token)) {
-        terms.push(token);
+        terms.push(normalizeAsciiWord(token));
       }
       continue;
     }
@@ -247,9 +288,28 @@ export function isBroadQuestion(question: string): boolean {
 }
 
 /**
- * Scores every chunk against the question using lexical overlap. Scores are
- * relative (used for ranking only), not normalized. A question with no usable
- * terms scores every chunk at zero.
+ * ASCII terms are compared against tokenized chunk terms so a short term such
+ * as "ai" cannot match inside "said". Unicode terms (including CJK bigrams)
+ * keep the previous substring behavior.
+ */
+function matchesTerm(
+  term: string,
+  tokens: Set<string>,
+  haystack: string,
+): boolean {
+  if (/^[a-z]+$/.test(term)) {
+    return tokens.has(term);
+  }
+  return haystack.includes(term);
+}
+
+/**
+ * Scores every chunk against the question using lexical overlap. ASCII terms
+ * are matched against normalized chunk tokens rather than raw substrings, and
+ * each match is weighted by inverse chunk frequency so distinctive terms
+ * outrank words that appear in almost every chunk. Scores are relative (used
+ * for ranking only), not normalized. A question with no usable terms scores
+ * every chunk at zero.
  */
 export function scoreChunks(
   chunks: TranscriptChunk[],
@@ -258,25 +318,52 @@ export function scoreChunks(
   const terms = [...new Set(tokenize(question))];
   const normalizedQuestion = normalize(question).trim();
 
-  return chunks.map((chunk) => {
-    if (terms.length === 0) {
-      return { chunk, score: 0 };
-    }
+  if (terms.length === 0) {
+    return chunks.map((chunk) => ({ chunk, score: 0 }));
+  }
 
-    const haystack = normalize(chunk.text);
+  const indexed = chunks.map((chunk) => ({
+    chunk,
+    haystack: normalize(chunk.text),
+    tokens: new Set(tokenize(chunk.text)),
+  }));
+
+  const documentFrequency = new Map<string, number>();
+  for (const term of terms) {
+    let count = 0;
+    for (const entry of indexed) {
+      if (matchesTerm(term, entry.tokens, entry.haystack)) {
+        count += 1;
+      }
+    }
+    documentFrequency.set(term, count);
+  }
+
+  const totalChunks = indexed.length;
+
+  return indexed.map((entry) => {
     let score = 0;
 
     for (const term of terms) {
-      if (haystack.includes(term)) {
-        score += 1;
+      if (!matchesTerm(term, entry.tokens, entry.haystack)) {
+        continue;
       }
+      const frequency = documentFrequency.get(term) ?? 1;
+      score += 1 + Math.log((totalChunks + 1) / (frequency + 1));
     }
 
-    if (normalizedQuestion && haystack.includes(normalizedQuestion)) {
+    // Keep the exact-phrase bonus for real multi-word questions; a
+    // single-word question is already covered by token matching above, and
+    // treating it as a phrase would reintroduce substring false positives.
+    if (
+      normalizedQuestion &&
+      normalizedQuestion.includes(" ") &&
+      entry.haystack.includes(normalizedQuestion)
+    ) {
       score += 4;
     }
 
-    return { chunk, score };
+    return { chunk: entry.chunk, score };
   });
 }
 
