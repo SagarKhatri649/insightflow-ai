@@ -310,16 +310,30 @@ function matchesTerm(
  * outrank words that appear in almost every chunk. Scores are relative (used
  * for ranking only), not normalized. A question with no usable terms scores
  * every chunk at zero.
+ *
+ * `hasDistinctiveMatch` marks chunks whose evidence actually distinguishes
+ * them from the rest of the transcript: at least one matched term must not
+ * appear in every chunk (a single-chunk transcript counts as distinctive), or
+ * the exact-phrase bonus must fire. A chunk that only matches ubiquitous terms
+ * is weak evidence and callers should not treat it as relevant.
  */
 export function scoreChunks(
   chunks: TranscriptChunk[],
   question: string,
-): Array<{ chunk: TranscriptChunk; score: number }> {
+): Array<{
+  chunk: TranscriptChunk;
+  score: number;
+  hasDistinctiveMatch: boolean;
+}> {
   const terms = [...new Set(tokenize(question))];
   const normalizedQuestion = normalize(question).trim();
 
   if (terms.length === 0) {
-    return chunks.map((chunk) => ({ chunk, score: 0 }));
+    return chunks.map((chunk) => ({
+      chunk,
+      score: 0,
+      hasDistinctiveMatch: false,
+    }));
   }
 
   const indexed = chunks.map((chunk) => ({
@@ -343,6 +357,7 @@ export function scoreChunks(
 
   return indexed.map((entry) => {
     let score = 0;
+    let hasDistinctiveMatch = false;
 
     for (const term of terms) {
       if (!matchesTerm(term, entry.tokens, entry.haystack)) {
@@ -350,6 +365,9 @@ export function scoreChunks(
       }
       const frequency = documentFrequency.get(term) ?? 1;
       score += 1 + Math.log((totalChunks + 1) / (frequency + 1));
+      if (frequency < totalChunks || totalChunks === 1) {
+        hasDistinctiveMatch = true;
+      }
     }
 
     // Keep the exact-phrase bonus for real multi-word questions; a
@@ -361,9 +379,10 @@ export function scoreChunks(
       entry.haystack.includes(normalizedQuestion)
     ) {
       score += 4;
+      hasDistinctiveMatch = true;
     }
 
-    return { chunk: entry.chunk, score };
+    return { chunk: entry.chunk, score, hasDistinctiveMatch };
   });
 }
 
@@ -402,14 +421,15 @@ export function sampleChunks(
 export type ChunkSelection = {
   /** Selected chunks in document order. */
   chunks: TranscriptChunk[];
-  /** False when no chunk matched any question term (even sample fallback). */
+  /** False when no chunk had a distinctive (non-ubiquitous) match. */
   matched: boolean;
 };
 
 /**
- * Returns the best-matching chunks in document order. When nothing matches,
+ * Returns the best-matching chunks in document order. Only chunks whose match
+ * is distinctive (or exact-phrase) count as relevant; when nothing qualifies,
  * falls back to evenly sampled chunks so the model still receives some
- * transcript context; `matched` tells the caller coverage is weaker.
+ * transcript context and `matched` tells the caller coverage is weaker.
  */
 export function selectRelevantChunks(
   chunks: TranscriptChunk[],
@@ -421,7 +441,7 @@ export function selectRelevantChunks(
   }
 
   const matched = scoreChunks(chunks, question)
-    .filter((entry) => entry.score > 0)
+    .filter((entry) => entry.score > 0 && entry.hasDistinctiveMatch)
     .sort((a, b) => b.score - a.score)
     .slice(0, maxChunks)
     .map((entry) => entry.chunk)

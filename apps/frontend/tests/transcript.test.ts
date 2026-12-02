@@ -173,3 +173,77 @@ describe("inverse-chunk-frequency and phrase weighting", () => {
     assert.equal(scores[0].score, scores[1].score);
   });
 });
+
+describe("distinctive matches", () => {
+  it("rejects a term that appears in every chunk", () => {
+    const chunks = makeChunks([
+      "alpha one",
+      "alpha two",
+      "alpha three",
+      "alpha four",
+    ]);
+
+    const selection = selectRelevantChunks(chunks, "alpha", 3);
+
+    assert.equal(selection.matched, false);
+    // alpha has document frequency 4 of 4, so no chunk is distinctive.
+    for (const entry of scoreChunks(chunks, "alpha")) {
+      assert.equal(entry.hasDistinctiveMatch, false);
+    }
+    assert.deepEqual(
+      selectionIndexes(selection.chunks),
+      selectionIndexes(sampleChunks(chunks, 3)),
+    );
+  });
+
+  it("accepts a term that appears in only one chunk", () => {
+    const chunks = makeChunks([
+      "Churn rose sharply in the second quarter.",
+      "The weather was pleasant.",
+      "Pricing was postponed.",
+    ]);
+
+    const selection = selectRelevantChunks(chunks, "churn", 3);
+
+    assert.equal(selection.matched, true);
+    assert.deepEqual(selectionIndexes(selection.chunks), [0]);
+  });
+
+  it("rejects two terms that both appear in every chunk", () => {
+    // Each chunk has both tokens, but none contains the literal phrase
+    // "alpha beta", so only ubiquitous-token matching can apply.
+    const chunks = makeChunks([
+      "alpha red beta",
+      "beta red alpha",
+      "alpha green beta",
+    ]);
+
+    const selection = selectRelevantChunks(chunks, "alpha beta", 3);
+
+    assert.equal(selection.matched, false);
+    assert.deepEqual(
+      selectionIndexes(selection.chunks),
+      selectionIndexes(sampleChunks(chunks, 3)),
+    );
+  });
+
+  it("accepts a ubiquitous-token question when the literal phrase appears", () => {
+    const chunks = makeChunks([
+      "exact phrase here",
+      "exact middle phrase",
+      "phrase exact reversed",
+    ]);
+
+    // Both tokens appear in all three chunks, so only the exact-phrase bonus
+    // can make a chunk distinctive.
+    const scores = scoreChunks(chunks, "exact phrase");
+    assert.deepEqual(
+      scores.map((entry) => entry.hasDistinctiveMatch),
+      [true, false, false],
+    );
+
+    const selection = selectRelevantChunks(chunks, "exact phrase", 3);
+    assert.equal(selection.matched, true);
+    assert.deepEqual(selectionIndexes(selection.chunks), [0]);
+  });
+});
