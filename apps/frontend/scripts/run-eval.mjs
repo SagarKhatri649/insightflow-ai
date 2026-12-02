@@ -42,7 +42,7 @@ const compile = spawnSync(
     "--esModuleInterop",
     "--types",
     "node",
-  ],
+  ],git 
   { cwd: projectRoot, stdio: "inherit" },
 );
 

@@ -12,6 +12,7 @@ import {
   isBroadQuestion,
   sampleChunks,
   selectRelevantChunks,
+  selectRelevantChunksCoveringParts,
   splitTranscript,
   type TranscriptChunk,
 } from "@/lib/transcript";
@@ -381,7 +382,7 @@ function buildChatContext(
     parts.push(...excerptParts);
     text = assembleContext(parts);
   } else {
-    const selection = selectRelevantChunks(
+    const selection = selectRelevantChunksCoveringParts(
       chunks,
       question,
       CHAT_CONTEXT_MAX_CHUNKS,

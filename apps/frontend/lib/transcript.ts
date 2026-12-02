@@ -453,3 +453,183 @@ export function selectRelevantChunks(
 
   return { chunks: matched, matched: true };
 }
+
+/** Question words that indicate the text after "and" starts a new question. */
+const QUESTION_WORD_PATTERN =
+  /\b(?:what|who|how|when|where|why|which|does|did|is|are|can|could|should|would)\b/i;
+
+/** True when a fragment still has at least one non-stopword term. */
+function hasUsableTerm(value: string): boolean {
+  return tokenize(value).length > 0;
+}
+
+/**
+ * Splits a two-part question at its first semicolon or "and" so each part can
+ * be retrieved independently. Conservative by design: both sides need real
+ * terms, and an "and" split additionally needs a question word on one side, so
+ * compounds such as "research and development" stay intact. Returns the
+ * original question as a single part whenever no safe split exists.
+ */
+export function splitQuestionParts(question: string): string[] {
+  const trimmed = question.trim();
+  if (!trimmed) {
+    return [question];
+  }
+
+  const candidates: Array<{
+    index: number;
+    length: number;
+    kind: "semicolon" | "and";
+  }> = [];
+
+  const semicolonIndex = trimmed.indexOf(";");
+  if (semicolonIndex !== -1) {
+    candidates.push({ index: semicolonIndex, length: 1, kind: "semicolon" });
+  }
+
+  const andMatch = /\s+and\s+/i.exec(trimmed);
+  if (andMatch) {
+    candidates.push({
+      index: andMatch.index,
+      length: andMatch[0].length,
+      kind: "and",
+    });
+  }
+
+  candidates.sort((a, b) => a.index - b.index);
+
+  for (const candidate of candidates) {
+    const left = trimmed.slice(0, candidate.index).trim();
+    const right = trimmed.slice(candidate.index + candidate.length).trim();
+
+    if (!left || !right || !hasUsableTerm(left) || !hasUsableTerm(right)) {
+      continue;
+    }
+
+    const needsQuestionWord = candidate.kind === "and";
+    const hasQuestionWord =
+      QUESTION_WORD_PATTERN.test(left) || QUESTION_WORD_PATTERN.test(right);
+
+    if (needsQuestionWord && !hasQuestionWord) {
+      continue;
+    }
+
+    return [left, right];
+  }
+
+  return [trimmed];
+}
+
+/** Distinctive matches for one query, ranked by score (ties keep doc order). */
+function rankedDistinctiveEntries(
+  chunks: TranscriptChunk[],
+  question: string,
+): Array<{
+  chunk: TranscriptChunk;
+  score: number;
+  hasDistinctiveMatch: boolean;
+}> {
+  return scoreChunks(chunks, question)
+    .filter((entry) => entry.score > 0 && entry.hasDistinctiveMatch)
+    .sort((a, b) => b.score - a.score);
+}
+
+/**
+ * Like `selectRelevantChunks`, but for a two-part question it reserves one
+ * distinctive chunk per part before filling the remaining slots by the normal
+ * ranking. A chunk is only reserved for a part if it is not already evidence
+ * for the other part, so a shared chunk cannot consume both reservations and
+ * leave one part uncovered. Single-part questions delegate unchanged.
+ */
+export function selectRelevantChunksCoveringParts(
+  chunks: TranscriptChunk[],
+  question: string,
+  maxChunks: number,
+): ChunkSelection {
+  const parts = splitQuestionParts(question);
+
+  if (parts.length <= 1) {
+    return selectRelevantChunks(chunks, question, maxChunks);
+  }
+
+  if (maxChunks <= 0 || chunks.length === 0) {
+    return { chunks: [], matched: false };
+  }
+
+  const rankings = parts.map((part) => rankedDistinctiveEntries(chunks, part));
+  const selectedIndexes = new Set<number>();
+  const selected: TranscriptChunk[] = [];
+
+  for (let partIndex = 0; partIndex < rankings.length; partIndex += 1) {
+    if (selected.length >= maxChunks) {
+      break;
+    }
+
+    const ranking = rankings[partIndex];
+    if (ranking.length === 0) {
+      continue;
+    }
+
+    const otherIndexes = new Set<number>();
+    rankings.forEach((other, index) => {
+      if (index !== partIndex) {
+        for (const entry of other) {
+          otherIndexes.add(entry.chunk.index);
+        }
+      }
+    });
+
+    const candidate =
+      ranking.find(
+        (entry) =>
+          !selectedIndexes.has(entry.chunk.index) &&
+          !otherIndexes.has(entry.chunk.index),
+      ) ?? ranking.find((entry) => !selectedIndexes.has(entry.chunk.index));
+
+    if (candidate) {
+      selectedIndexes.add(candidate.chunk.index);
+      selected.push(candidate.chunk);
+    }
+  }
+
+  if (selected.length === 0) {
+    // Neither part matched distinctively; keep the existing fallback and its
+    // `matched: false` signal.
+    return selectRelevantChunks(chunks, question, maxChunks);
+  }
+
+  if (selected.length < maxChunks) {
+    const merged = new Map<
+      number,
+      { chunk: TranscriptChunk; score: number; hasDistinctiveMatch: boolean }
+    >();
+
+    for (const ranking of rankings) {
+      for (const entry of ranking) {
+        const existing = merged.get(entry.chunk.index);
+        if (!existing || entry.score > existing.score) {
+          merged.set(entry.chunk.index, entry);
+        }
+      }
+    }
+
+    const fillOrder = [...merged.values()].sort(
+      (a, b) => b.score - a.score || a.chunk.index - b.chunk.index,
+    );
+
+    for (const entry of fillOrder) {
+      if (selected.length >= maxChunks) {
+        break;
+      }
+      if (selectedIndexes.has(entry.chunk.index)) {
+        continue;
+      }
+      selectedIndexes.add(entry.chunk.index);
+      selected.push(entry.chunk);
+    }
+  }
+
+  selected.sort((a, b) => a.index - b.index);
+
+  return { chunks: selected, matched: true };
+}

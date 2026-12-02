@@ -8,6 +8,8 @@ import {
   sampleChunks,
   scoreChunks,
   selectRelevantChunks,
+  selectRelevantChunksCoveringParts,
+  splitQuestionParts,
   type TranscriptChunk,
 } from "../lib/transcript";
 
@@ -245,5 +247,121 @@ describe("distinctive matches", () => {
     const selection = selectRelevantChunks(chunks, "exact phrase", 3);
     assert.equal(selection.matched, true);
     assert.deepEqual(selectionIndexes(selection.chunks), [0]);
+  });
+});
+
+describe("multi-part question coverage", () => {
+  const twoPartChunks = () =>
+    makeChunks([
+      "Pricing was discussed first.",
+      "Pricing and refund questions came up.",
+      "Pricing was mentioned again.",
+      "The refund process takes a week.",
+      "Refunds are handled by support.",
+    ]);
+
+  it("includes evidence from both parts of a two-part question", () => {
+    const chunks = twoPartChunks();
+    const question = "What is the pricing and what is the refund?";
+
+    // The single-query path ranks the pricing chunks first and drops the
+    // refund-specific chunks, which is the coverage gap this helper closes.
+    assert.deepEqual(
+      selectionIndexes(selectRelevantChunks(chunks, question, 3).chunks),
+      [0, 1, 2],
+    );
+
+    const selection = selectRelevantChunksCoveringParts(chunks, question, 3);
+    const indexes = selectionIndexes(selection.chunks);
+
+    assert.equal(selection.matched, true);
+    assert.ok(indexes.length <= 3);
+    assert.ok(
+      indexes.some((index) => index <= 2),
+      `expected pricing evidence, got ${indexes.join(",")}`,
+    );
+    assert.ok(
+      indexes.some((index) => index >= 3),
+      `expected refund-specific evidence, got ${indexes.join(",")}`,
+    );
+  });
+
+  it("matches selectRelevantChunks exactly for a single-part question", () => {
+    const chunks = twoPartChunks();
+    const question = "What did they say about pricing?";
+
+    assert.deepEqual(
+      selectionIndexes(
+        selectRelevantChunksCoveringParts(chunks, question, 3).chunks,
+      ),
+      selectionIndexes(selectRelevantChunks(chunks, question, 3).chunks),
+    );
+    assert.equal(
+      selectRelevantChunksCoveringParts(chunks, question, 3).matched,
+      selectRelevantChunks(chunks, question, 3).matched,
+    );
+  });
+
+  it("never duplicates chunks or exceeds the chunk limit", () => {
+    const chunks = makeChunks([
+      "Costs and risks were both reviewed.",
+      "The costs were high.",
+      "The risks were low.",
+    ]);
+
+    const selection = selectRelevantChunksCoveringParts(
+      chunks,
+      "What are the costs; what are the risks",
+      3,
+    );
+    const indexes = selectionIndexes(selection.chunks);
+    const unique = new Set(indexes);
+
+    assert.equal(selection.matched, true);
+    assert.equal(unique.size, indexes.length);
+    assert.ok(indexes.length <= 3);
+  });
+
+  it("keeps Step 8 protection when one part only matches ubiquitous terms", () => {
+    const chunks = makeChunks(["churn alpha", "alpha beta", "alpha gamma"]);
+
+    // "churn" is distinctive to chunk 0; "alpha" appears in every chunk and
+    // must not contribute a false match.
+    assert.equal(
+      selectRelevantChunks(chunks, "what about alpha", 3).matched,
+      false,
+    );
+
+    const selection = selectRelevantChunksCoveringParts(
+      chunks,
+      "What about churn and what about alpha?",
+      3,
+    );
+
+    assert.equal(selection.matched, true);
+    assert.deepEqual(selectionIndexes(selection.chunks), [0]);
+  });
+
+  it("keeps compounds intact but splits semicolon questions", () => {
+    const chunks = makeChunks([
+      "The costs were high.",
+      "The risks were low.",
+      "An unrelated note.",
+    ]);
+
+    assert.equal(splitQuestionParts("research and development").length, 1);
+    assert.deepEqual(
+      splitQuestionParts("what are the costs; what are the risks"),
+      ["what are the costs", "what are the risks"],
+    );
+
+    const selection = selectRelevantChunksCoveringParts(
+      chunks,
+      "what are the costs; what are the risks",
+      3,
+    );
+
+    assert.equal(selection.matched, true);
+    assert.deepEqual(selectionIndexes(selection.chunks), [0, 1]);
   });
 });
