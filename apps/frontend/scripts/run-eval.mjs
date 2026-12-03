@@ -27,8 +27,10 @@ const compile = spawnSync(
     tscPath,
     "tests/transcript.test.ts",
     "tests/chat-completion.test.ts",
+    "tests/chat-context.test.ts",
     "lib/transcript.ts",
     "lib/chat-completion.ts",
+    "lib/chat-context.ts",
     "--outDir",
     outDir,
     "--module",
@@ -42,7 +44,7 @@ const compile = spawnSync(
     "--esModuleInterop",
     "--types",
     "node",
-  ],git 
+  ],
   { cwd: projectRoot, stdio: "inherit" },
 );
 
@@ -56,6 +58,7 @@ const run = spawnSync(
     "--test",
     path.join(outDir, "tests", "transcript.test.js"),
     path.join(outDir, "tests", "chat-completion.test.js"),
+    path.join(outDir, "tests", "chat-context.test.js"),
   ],
   { cwd: projectRoot, stdio: "inherit" },
 );
