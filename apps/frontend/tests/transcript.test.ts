@@ -364,4 +364,168 @@ describe("multi-part question coverage", () => {
     assert.equal(selection.matched, true);
     assert.deepEqual(selectionIndexes(selection.chunks), [0, 1]);
   });
+
+  it("splits three semicolon-separated parts", () => {
+    assert.deepEqual(
+      splitQuestionParts(
+        "what are the costs; what are the risks; what is the timeline",
+      ),
+      [
+        "what are the costs",
+        "what are the risks",
+        "what is the timeline",
+      ],
+    );
+  });
+
+  it("splits three and-separated parts when each side has a question word", () => {
+    assert.deepEqual(
+      splitQuestionParts(
+        "What are the costs and what are the risks and what is the timeline?",
+      ),
+      [
+        "What are the costs",
+        "what are the risks",
+        "what is the timeline?",
+      ],
+    );
+  });
+
+  it("caps at three parts and keeps trailing text in the final part", () => {
+    const parts = splitQuestionParts(
+      "What are the costs; what are the risks; what is the timeline; what is the owner?",
+    );
+
+    assert.equal(parts.length, 3);
+    assert.deepEqual(parts.slice(0, 2), [
+      "What are the costs",
+      "what are the risks",
+    ]);
+    assert.ok(parts[2].includes("timeline"));
+    assert.ok(parts[2].includes("owner"));
+  });
+
+  it("reports covered and no-lexical-match parts", () => {
+    const chunks = makeChunks([
+      "The costs were high.",
+      "An unrelated note.",
+      "Another unrelated note.",
+    ]);
+
+    const selection = selectRelevantChunksCoveringParts(
+      chunks,
+      "What are the costs and what about zorblatt?",
+      3,
+    );
+
+    assert.equal(selection.matched, true);
+    assert.deepEqual(selectionIndexes(selection.chunks), [0]);
+    assert.deepEqual(
+      selection.parts?.map((part) => part.status),
+      ["covered", "no-lexical-match"],
+    );
+  });
+
+  it("attaches all-unmatched coverage to the sampled fallback", () => {
+    const chunks = makeChunks([
+      "The costs were high.",
+      "The risks were low.",
+      "An unrelated note.",
+    ]);
+
+    const selection = selectRelevantChunksCoveringParts(
+      chunks,
+      "What about zorblatt and what about flimshaw?",
+      3,
+    );
+
+    assert.equal(selection.matched, false);
+    assert.deepEqual(
+      selectionIndexes(selection.chunks),
+      selectionIndexes(sampleChunks(chunks, 3)),
+    );
+    assert.deepEqual(
+      selection.parts?.map((part) => part.status),
+      ["no-lexical-match", "no-lexical-match"],
+    );
+  });
+
+  it("covers three supported parts without exceeding the limit", () => {
+    const chunks = makeChunks([
+      "The costs were high.",
+      "The risks were low.",
+      "The timeline is short.",
+      "An unrelated note.",
+    ]);
+
+    const selection = selectRelevantChunksCoveringParts(
+      chunks,
+      "What are the costs; what are the risks; what is the timeline?",
+      3,
+    );
+
+    assert.equal(selection.matched, true);
+    assert.deepEqual(selectionIndexes(selection.chunks), [0, 1, 2]);
+    assert.deepEqual(
+      selection.parts?.map((part) => part.status),
+      ["covered", "covered", "covered"],
+    );
+  });
+
+  it("counts shared evidence as covering both parts", () => {
+    const chunks = makeChunks([
+      "The costs and risks were both high.",
+      "An unrelated note.",
+    ]);
+
+    const selection = selectRelevantChunksCoveringParts(
+      chunks,
+      "What are the costs; what are the risks?",
+      3,
+    );
+
+    assert.equal(selection.matched, true);
+    assert.deepEqual(selectionIndexes(selection.chunks), [0]);
+    assert.deepEqual(
+      selection.parts?.map((part) => part.status),
+      ["covered", "covered"],
+    );
+  });
+
+  it("marks a distinctive part as not-selected when the budget is full", () => {
+    const chunks = makeChunks([
+      "The costs were high.",
+      "The risks were low.",
+      "The timeline is short.",
+    ]);
+
+    const selection = selectRelevantChunksCoveringParts(
+      chunks,
+      "What are the costs; what are the risks; what is the timeline?",
+      2,
+    );
+
+    assert.equal(selection.matched, true);
+    assert.deepEqual(selectionIndexes(selection.chunks), [0, 1]);
+    assert.deepEqual(
+      selection.parts?.map((part) => part.status),
+      ["covered", "covered", "not-selected"],
+    );
+  });
+
+  it("marks a ubiquitous-only part as no-lexical-match", () => {
+    const chunks = makeChunks(["churn alpha", "alpha beta", "alpha gamma"]);
+
+    const selection = selectRelevantChunksCoveringParts(
+      chunks,
+      "What about churn and what about alpha?",
+      3,
+    );
+
+    assert.equal(selection.matched, true);
+    assert.deepEqual(
+      selection.parts?.map((part) => part.status),
+      ["covered", "no-lexical-match"],
+    );
+  });
 });

@@ -10,6 +10,7 @@ import {
 } from "@/lib/chat-completion";
 import {
   buildChatContext,
+  formatPartCoverageNote,
   type ChatContext,
 } from "@/lib/chat-context";
 
@@ -278,6 +279,8 @@ function buildChatMessages(
     ? "The supplied excerpts do not cover that."
     : "The transcript does not cover that.";
 
+  const coverageNote = formatPartCoverageNote(context.questionParts);
+
   return [
     {
       role: "system" as const,
@@ -300,6 +303,9 @@ Rules:
       role: message.role as "user" | "assistant",
       content: message.content,
     })),
+    ...(coverageNote
+      ? [{ role: "user" as const, content: coverageNote }]
+      : []),
     {
       role: "user" as const,
       content: question,

@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import {
   assembleContext,
   buildChatContext,
+  formatPartCoverageNote,
   formatSavedSummary,
 } from "../lib/chat-context";
 import { sampleChunks, splitTranscript } from "../lib/transcript";
@@ -44,6 +45,22 @@ function transcriptWithTokens(): string {
     "zorblatt",
     filler(4_000),
     "flimshaw",
+    filler(7_000),
+  ].join(" ");
+}
+
+/**
+ * Roughly 19,000 characters. `zorblatt`, `flimshaw` and `gribnitz` land in
+ * separate chunks so a three-part question can cover each independently.
+ */
+function transcriptWithThreeTokens(): string {
+  return [
+    filler(4_000),
+    "zorblatt",
+    filler(4_000),
+    "flimshaw",
+    filler(4_000),
+    "gribnitz",
     filler(7_000),
   ].join(" ");
 }
@@ -265,5 +282,104 @@ describe("follow-up retrieval", () => {
     // cannot reach it; sampling picks chunks outside the zorblatt chunk too.
     assert.ok(!context.text.includes("zorblatt"));
     assert.equal(countExcerptLabels(context.text), 3);
+  });
+});
+
+describe("multi-part context metadata", () => {
+  it("carries coverage for a three-part question with one unmatched part", () => {
+    const context = buildChatContext(
+      transcriptWithThreeTokens(),
+      "Orientation summary.",
+      "Where is zorblatt; where is flimshaw; where is quibble",
+    );
+
+    assert.ok(context.text.includes("zorblatt"));
+    assert.ok(context.text.includes("flimshaw"));
+    assert.ok(!context.text.includes("quibble"));
+    assert.ok(!context.text.includes(SUMMARY_PREFIX));
+    assert.deepEqual(
+      context.questionParts?.map((part) => part.status),
+      ["covered", "covered", "no-lexical-match"],
+    );
+  });
+
+  it("reports all-unmatched parts while keeping the summary fallback", () => {
+    const context = buildChatContext(
+      transcriptWithTokens(),
+      "Orientation summary.",
+      "Where is quibble; where is blorp",
+    );
+
+    assert.ok(context.text.startsWith(SUMMARY_PREFIX));
+    assert.equal(countExcerptLabels(context.text), 3);
+    assert.deepEqual(
+      context.questionParts?.map((part) => part.status),
+      ["no-lexical-match", "no-lexical-match"],
+    );
+  });
+
+  it("omits part metadata when a follow-up retry replaces the selection", () => {
+    const context = buildChatContext(
+      transcriptWithTokens(),
+      null,
+      "what about quibble; what about blorp?",
+      ["Where is zorblatt mentioned?"],
+    );
+
+    assert.ok(context.text.includes("zorblatt"));
+    assert.equal(context.questionParts, undefined);
+  });
+
+  it("omits part metadata for a short transcript", () => {
+    const transcript = "zorblatt and flimshaw are discussed.";
+    const context = buildChatContext(
+      transcript,
+      null,
+      "Where is zorblatt; where is flimshaw",
+    );
+
+    assert.equal(context.limitedCoverage, false);
+    assert.ok(context.text.includes(transcript));
+    assert.equal(context.questionParts, undefined);
+  });
+});
+
+describe("formatPartCoverageNote", () => {
+  it("returns an empty note when there is nothing to report", () => {
+    assert.equal(formatPartCoverageNote(undefined), "");
+    assert.equal(
+      formatPartCoverageNote([
+        { text: "what are the costs", status: "covered" },
+        { text: "what are the risks", status: "covered" },
+      ]),
+      "",
+    );
+  });
+
+  it("names only the uncovered parts and instructs against guessing", () => {
+    const note = formatPartCoverageNote([
+      { text: "what are the costs", status: "covered" },
+      { text: "what about zorblatt", status: "no-lexical-match" },
+      { text: "what about flimshaw", status: "not-selected" },
+    ]);
+
+    assert.ok(note.includes("No matching transcript excerpt"));
+    assert.ok(note.includes("does not prove"));
+    assert.ok(note.includes("explicitly state"));
+    assert.ok(note.includes("do not guess"));
+    assert.ok(note.includes(JSON.stringify("what about zorblatt")));
+    assert.ok(note.includes(JSON.stringify("what about flimshaw")));
+    assert.ok(!note.includes(JSON.stringify("what are the costs")));
+  });
+
+  it("quotes labels safely so quotes and newlines cannot break the note", () => {
+    const partText = 'He said "risks"\nand costs';
+    const note = formatPartCoverageNote([
+      { text: "what are the costs", status: "covered" },
+      { text: partText, status: "no-lexical-match" },
+    ]);
+
+    assert.ok(note.includes(JSON.stringify(partText)));
+    assert.ok(!note.includes(partText));
   });
 });

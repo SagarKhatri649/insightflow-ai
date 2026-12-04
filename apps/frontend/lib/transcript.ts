@@ -418,11 +418,29 @@ export function sampleChunks(
   return selected;
 }
 
+/**
+ * Retrieval status for one part of a multi-part question. `no-lexical-match`
+ * only means no distinctive excerpt for that part was supplied; it does not
+ * prove the transcript lacks the information.
+ */
+export type QuestionPartStatus =
+  | "covered"
+  | "no-lexical-match"
+  | "not-selected";
+
+export type QuestionPartCoverage = {
+  /** The question part exactly as it was split for retrieval. */
+  text: string;
+  status: QuestionPartStatus;
+};
+
 export type ChunkSelection = {
   /** Selected chunks in document order. */
   chunks: TranscriptChunk[];
   /** False when no chunk had a distinctive (non-ubiquitous) match. */
   matched: boolean;
+  /** Per-part coverage; present only for multi-part questions. */
+  parts?: QuestionPartCoverage[];
 };
 
 /**
@@ -464,30 +482,24 @@ function hasUsableTerm(value: string): boolean {
 }
 
 /**
- * Splits a two-part question at its first semicolon or "and" so each part can
- * be retrieved independently. Conservative by design: both sides need real
+ * Splits at the first safe semicolon or "and", returning the two halves or
+ * null when no safe split exists. Conservative by design: both sides need real
  * terms, and an "and" split additionally needs a question word on one side, so
- * compounds such as "research and development" stay intact. Returns the
- * original question as a single part whenever no safe split exists.
+ * compounds such as "research and development" stay intact.
  */
-export function splitQuestionParts(question: string): string[] {
-  const trimmed = question.trim();
-  if (!trimmed) {
-    return [question];
-  }
-
+function splitQuestionOnce(value: string): [string, string] | null {
   const candidates: Array<{
     index: number;
     length: number;
     kind: "semicolon" | "and";
   }> = [];
 
-  const semicolonIndex = trimmed.indexOf(";");
+  const semicolonIndex = value.indexOf(";");
   if (semicolonIndex !== -1) {
     candidates.push({ index: semicolonIndex, length: 1, kind: "semicolon" });
   }
 
-  const andMatch = /\s+and\s+/i.exec(trimmed);
+  const andMatch = /\s+and\s+/i.exec(value);
   if (andMatch) {
     candidates.push({
       index: andMatch.index,
@@ -499,8 +511,8 @@ export function splitQuestionParts(question: string): string[] {
   candidates.sort((a, b) => a.index - b.index);
 
   for (const candidate of candidates) {
-    const left = trimmed.slice(0, candidate.index).trim();
-    const right = trimmed.slice(candidate.index + candidate.length).trim();
+    const left = value.slice(0, candidate.index).trim();
+    const right = value.slice(candidate.index + candidate.length).trim();
 
     if (!left || !right || !hasUsableTerm(left) || !hasUsableTerm(right)) {
       continue;
@@ -517,7 +529,40 @@ export function splitQuestionParts(question: string): string[] {
     return [left, right];
   }
 
-  return [trimmed];
+  return null;
+}
+
+/** Maximum number of independently retrieved parts for one question. */
+const MAX_QUESTION_PARTS = 3;
+
+/**
+ * Splits a question into up to three parts at safe semicolons or "and" so each
+ * part can be retrieved independently. The first split is unchanged from the
+ * original two-part behavior; only the remaining text is split further. When
+ * the cap is reached, all remaining text stays in the final part so no question
+ * content is dropped. Returns the original question as a single part whenever
+ * no safe split exists.
+ */
+export function splitQuestionParts(question: string): string[] {
+  const trimmed = question.trim();
+  if (!trimmed) {
+    return [question];
+  }
+
+  const parts: string[] = [];
+  let remainder = trimmed;
+
+  while (parts.length < MAX_QUESTION_PARTS - 1) {
+    const split = splitQuestionOnce(remainder);
+    if (!split) {
+      break;
+    }
+    parts.push(split[0]);
+    remainder = split[1];
+  }
+
+  parts.push(remainder);
+  return parts;
 }
 
 /** Distinctive matches for one query, ranked by score (ties keep doc order). */
@@ -535,11 +580,41 @@ function rankedDistinctiveEntries(
 }
 
 /**
- * Like `selectRelevantChunks`, but for a two-part question it reserves one
+ * Marks each part as covered when at least one of its distinctive chunks is in
+ * the final selection (including chunks shared with another part), and as
+ * `not-selected` when a distinctive chunk existed but the budget excluded it.
+ */
+function coverageForParts(
+  parts: string[],
+  rankings: Array<Array<{ chunk: TranscriptChunk }>>,
+  selectedIndexes: Set<number>,
+): QuestionPartCoverage[] {
+  return parts.map((text, index) => {
+    const ranking = rankings[index];
+
+    if (ranking.length === 0) {
+      return { text, status: "no-lexical-match" as const };
+    }
+
+    const covered = ranking.some((entry) =>
+      selectedIndexes.has(entry.chunk.index),
+    );
+
+    return {
+      text,
+      status: covered ? ("covered" as const) : ("not-selected" as const),
+    };
+  });
+}
+
+/**
+ * Like `selectRelevantChunks`, but for a multi-part question it reserves one
  * distinctive chunk per part before filling the remaining slots by the normal
  * ranking. A chunk is only reserved for a part if it is not already evidence
  * for the other part, so a shared chunk cannot consume both reservations and
- * leave one part uncovered. Single-part questions delegate unchanged.
+ * leave one part uncovered. Single-part questions delegate unchanged. The
+ * returned `parts` metadata is present for every multi-part result, including
+ * the no-match fallback.
  */
 export function selectRelevantChunksCoveringParts(
   chunks: TranscriptChunk[],
@@ -553,7 +628,14 @@ export function selectRelevantChunksCoveringParts(
   }
 
   if (maxChunks <= 0 || chunks.length === 0) {
-    return { chunks: [], matched: false };
+    return {
+      chunks: [],
+      matched: false,
+      parts: parts.map((text) => ({
+        text,
+        status: "no-lexical-match" as const,
+      })),
+    };
   }
 
   const rankings = parts.map((part) => rankedDistinctiveEntries(chunks, part));
@@ -593,9 +675,13 @@ export function selectRelevantChunksCoveringParts(
   }
 
   if (selected.length === 0) {
-    // Neither part matched distinctively; keep the existing fallback and its
-    // `matched: false` signal.
-    return selectRelevantChunks(chunks, question, maxChunks);
+    // No part matched distinctively; keep the existing fallback and its
+    // `matched: false` signal, but still report per-part coverage.
+    const fallback = selectRelevantChunks(chunks, question, maxChunks);
+    return {
+      ...fallback,
+      parts: coverageForParts(parts, rankings, selectedIndexes),
+    };
   }
 
   if (selected.length < maxChunks) {
@@ -631,5 +717,9 @@ export function selectRelevantChunksCoveringParts(
 
   selected.sort((a, b) => a.index - b.index);
 
-  return { chunks: selected, matched: true };
+  return {
+    chunks: selected,
+    matched: true,
+    parts: coverageForParts(parts, rankings, selectedIndexes),
+  };
 }
