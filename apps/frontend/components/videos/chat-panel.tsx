@@ -16,6 +16,10 @@ import {
   getChatMessagesAction,
   getSuggestedAnswerAction,
 } from "@/actions/chat-actions";
+import {
+  resolveChatRequestId,
+  type ChatRequestIdState,
+} from "@/lib/chat-request";
 
 type ChatPanelProps = {
   workspaceItemId: string;
@@ -95,6 +99,9 @@ export default function ChatPanel({
   >({});
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const questionInputRef = useRef<HTMLTextAreaElement | null>(null);
+  // Last logical submission that has not succeeded yet, so retrying the same
+  // question in the same workspace reuses its request ID. Cleared on success.
+  const pendingRequestRef = useRef<ChatRequestIdState | null>(null);
 
   // Load persisted history once on mount. Skipped entirely when the video has
   // no transcript yet — chat is unavailable in that state.
@@ -165,12 +172,28 @@ export default function ChatPanel({
     setUnsavedNotice(null);
 
     try {
+      // One request ID per logical submission. Retrying the same trimmed
+      // question in the same workspace reuses it so the server can replay a
+      // completed turn or reclaim a stale reservation; any other question gets
+      // a new ID.
+      const request = resolveChatRequestId({
+        previous: pendingRequestRef.current,
+        workspaceItemId,
+        question: trimmed,
+        newRequestId: crypto.randomUUID(),
+      });
+      pendingRequestRef.current = request;
+
       const result = await askTranscriptQuestionAction({
         workspaceItemId,
         question: trimmed,
+        requestId: request.requestId,
       });
 
       if (result.success) {
+        // The turn is answered (fresh or replayed), so a later deliberate
+        // repeat of the same text is a new logical request.
+        pendingRequestRef.current = null;
         setMessages((previous) => [
           ...previous,
           result.question,

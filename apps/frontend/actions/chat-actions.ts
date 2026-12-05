@@ -1,6 +1,7 @@
 // chat-actions.ts
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { currentUser } from "@clerk/nextjs/server";
 import openai from "@/lib/openai";
 import getDbConnection from "@/lib/db";
@@ -13,6 +14,12 @@ import {
   formatPartCoverageNote,
   type ChatContext,
 } from "@/lib/chat-context";
+import {
+  classifyChatCompletion,
+  classifyChatRequest,
+  isValidChatRequestId,
+  normalizeChatQuestion,
+} from "@/lib/chat-request";
 
 /**
  * Transcript ceiling for chat. Matches the ingestion limit so any transcript
@@ -76,9 +83,15 @@ function formatChatMetadata(
   return lines.join("\n");
 }
 
-/** Duplicate-submit guard: reject a new question if the previous turn is an
- * unanswered user message created within this many seconds. */
-const PENDING_QUESTION_WINDOW_SECONDS = 10;
+/**
+ * How long a pending reservation may remain before another attempt may reclaim
+ * it. Deliberately longer than the provider timeout plus its single retry
+ * (30s x 2), so an in-flight request is never reclaimed while it can finish.
+ */
+const CHAT_PENDING_TURN_SECONDS = 180;
+
+/** Bounded retries when concurrent writers race for the same reservation. */
+const MAX_RESERVATION_ATTEMPTS = 3;
 
 // Same validation convention as the existing upload actions: UUID versions
 // 1-5 with the RFC variant bits set.
@@ -156,9 +169,11 @@ function toChatMessages(rows: ChatMessageRow[]): ChatMessage[] {
 type DbClient = Awaited<ReturnType<typeof getDbConnection>>;
 
 /**
- * Loads the newest chat messages for a workspace item in chronological order.
- * One extra row is fetched so trimming below can drop an orphaned answer
- * instead of silently keeping a turn whose question fell out of the window.
+ * Loads the newest *completed* chat messages for a workspace item in
+ * chronological order. In-flight reservations are excluded so a pending turn
+ * is never shown or sent to the model as history. One extra row is fetched so
+ * trimming below can drop an orphaned answer instead of silently keeping a
+ * turn whose question fell out of the window.
  */
 async function loadRecentChatMessages(
   sql: DbClient,
@@ -174,6 +189,7 @@ async function loadRecentChatMessages(
     FROM public.chat_messages
     WHERE workspace_item_id = ${workspaceItemId}
       AND user_id = ${userId}
+      AND status = 'complete'
     ORDER BY created_at DESC, role ASC
     LIMIT ${MAX_CHAT_HISTORY_MESSAGES + 1}
   `) as ChatMessageRow[];
@@ -208,7 +224,8 @@ async function loadRecentChatMessages(
 /**
  * Server action: return the persisted chat history for a workspace item.
  * Ownership is enforced by scoping both the workspace-item existence check
- * and the message query to the authenticated user.
+ * and the message query to the authenticated user. In-flight reservations are
+ * filtered out by `loadRecentChatMessages`, so pending turns never appear.
  */
 export async function getChatMessagesAction({
   workspaceItemId,
@@ -313,18 +330,380 @@ Rules:
   ];
 }
 
+/** One persisted chat_messages row read for request-idempotency decisions. */
+type RequestMessageRow = {
+  request_id: string | null;
+  role: string;
+  content: string;
+  status: string;
+  created_at_epoch: number | string | null;
+};
+
+/** The single pending reservation for one conversation, when present. */
+type PendingReservationRow = {
+  id: string;
+  request_id: string | null;
+  content: string;
+  created_at_epoch: number | string | null;
+};
+
+/** Result of acquiring the right to answer one logical question. */
+type ReservationOutcome =
+  | { kind: "acquired"; reservationId: string; requestId: string }
+  | { kind: "replay"; question: ChatMessage; answer: ChatMessage }
+  | { kind: "in-progress" }
+  | { kind: "request-conflict" }
+  | { kind: "incomplete-turn" };
+
+/** Result of the completion transaction, before response mapping. */
+type CompletedTurn = {
+  questionCreatedAt: string;
+  answerCreatedAt: string;
+  reservationCompleted: boolean;
+  assistantPersisted: boolean;
+};
+
+/** Converts a stored epoch (seconds) to milliseconds, tolerating nulls. */
+function toEpochMs(value: number | string | null): number {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
+}
+
+/** Loads every persisted row bound to one request ID, owner-scoped. */
+async function loadRequestRows(
+  sql: DbClient,
+  workspaceItemId: string,
+  userId: string,
+  requestId: string,
+): Promise<RequestMessageRow[]> {
+  return (await sql`
+    SELECT request_id, role, content, status,
+           EXTRACT(EPOCH FROM created_at) AS created_at_epoch
+    FROM public.chat_messages
+    WHERE workspace_item_id = ${workspaceItemId}
+      AND user_id = ${userId}
+      AND request_id = ${requestId}
+    ORDER BY role ASC
+  `) as RequestMessageRow[];
+}
+
+/** Loads the conversation's in-flight reservation, if one exists. */
+async function loadPendingReservation(
+  sql: DbClient,
+  workspaceItemId: string,
+  userId: string,
+): Promise<PendingReservationRow | null> {
+  const rows = (await sql`
+    SELECT id, request_id, content,
+           EXTRACT(EPOCH FROM created_at) AS created_at_epoch
+    FROM public.chat_messages
+    WHERE workspace_item_id = ${workspaceItemId}
+      AND user_id = ${userId}
+      AND role = 'user'
+      AND status = 'pending'
+    ORDER BY created_at DESC
+    LIMIT 1
+  `) as PendingReservationRow[];
+  return rows[0] ?? null;
+}
+
+/**
+ * Inserts the pending user row that reserves this turn. Returns its generated
+ * database ID, which becomes the fencing token, or null when a unique index
+ * rejected the insert because another request already holds the turn.
+ */
+async function insertReservation(
+  sql: DbClient,
+  params: {
+    workspaceItemId: string;
+    userId: string;
+    requestId: string;
+    question: string;
+  },
+): Promise<string | null> {
+  const rows = (await sql`
+    INSERT INTO public.chat_messages
+      (workspace_item_id, user_id, role, content, status, request_id,
+       created_at)
+    VALUES
+      (${params.workspaceItemId}, ${params.userId}, 'user',
+       ${params.question}, 'pending', ${params.requestId},
+       (now() AT TIME ZONE 'utc'))
+    ON CONFLICT DO NOTHING
+    RETURNING id
+  `) as Array<{ id: string }>;
+  return rows[0]?.id ?? null;
+}
+
+/**
+ * Removes the exact stale reservation this attempt observed. Scoping by its
+ * primary key, status and age means a replacement reservation created after
+ * the read is never deleted.
+ */
+async function claimStaleReservation(
+  sql: DbClient,
+  params: {
+    reservationId: string;
+    workspaceItemId: string;
+    userId: string;
+  },
+): Promise<boolean> {
+  const rows = (await sql`
+    DELETE FROM public.chat_messages
+    WHERE id = ${params.reservationId}
+      AND workspace_item_id = ${params.workspaceItemId}
+      AND user_id = ${params.userId}
+      AND role = 'user'
+      AND status = 'pending'
+      AND created_at < (now() AT TIME ZONE 'utc')
+        - (${CHAT_PENDING_TURN_SECONDS}::int * interval '1 second')
+    RETURNING id
+  `) as Array<{ id: string }>;
+  return rows.length > 0;
+}
+
+/**
+ * Removes the exact pending reservation owned by this attempt. Scoped by the
+ * fencing token plus every ownership column, so it can never delete completed
+ * history or a replacement reservation.
+ */
+async function deleteExactReservation(
+  sql: DbClient,
+  params: {
+    reservationId: string;
+    workspaceItemId: string;
+    userId: string;
+    requestId: string;
+  },
+): Promise<void> {
+  await sql`
+    DELETE FROM public.chat_messages
+    WHERE id = ${params.reservationId}
+      AND workspace_item_id = ${params.workspaceItemId}
+      AND user_id = ${params.userId}
+      AND role = 'user'
+      AND status = 'pending'
+      AND request_id = ${params.requestId}
+  `;
+}
+
+/** Rebuilds the stored pair for a replay, or null when it is not complete. */
+function toReplayPair(
+  rows: RequestMessageRow[],
+): { question: ChatMessage; answer: ChatMessage } | null {
+  const questionRow = rows.find(
+    (row) => row.role === "user" && row.status === "complete",
+  );
+  const answerRow = rows.find(
+    (row) => row.role === "assistant" && row.status === "complete",
+  );
+  if (!questionRow || !answerRow) {
+    return null;
+  }
+  return {
+    question: {
+      role: "user",
+      content: questionRow.content,
+      createdAt: toIsoCreatedAt(questionRow.created_at_epoch),
+    },
+    answer: {
+      role: "assistant",
+      content: answerRow.content,
+      createdAt: toIsoCreatedAt(answerRow.created_at_epoch),
+    },
+  };
+}
+
+/**
+ * Acquires the turn reservation, replays a completed identical request, or
+ * reports why the turn cannot start. The loop re-reads state after losing a
+ * unique-index race and is bounded so concurrent writers cannot spin.
+ */
+async function acquireChatTurn(
+  sql: DbClient,
+  params: {
+    workspaceItemId: string;
+    userId: string;
+    requestId: string;
+    question: string;
+  },
+): Promise<ReservationOutcome> {
+  for (let attempt = 0; attempt < MAX_RESERVATION_ATTEMPTS; attempt += 1) {
+    const requestRows = await loadRequestRows(
+      sql,
+      params.workspaceItemId,
+      params.userId,
+      params.requestId,
+    );
+    const pendingRow = await loadPendingReservation(
+      sql,
+      params.workspaceItemId,
+      params.userId,
+    );
+
+    const outcome = classifyChatRequest({
+      requestId: params.requestId,
+      question: params.question,
+      rows: requestRows.map((row) => ({
+        requestId: row.request_id,
+        role: row.role === "user" ? "user" : "assistant",
+        content: row.content,
+        status: row.status === "pending" ? "pending" : "complete",
+      })),
+      pending: pendingRow
+        ? {
+            requestId: pendingRow.request_id ?? "",
+            content: pendingRow.content,
+            createdAtMs: toEpochMs(pendingRow.created_at_epoch),
+          }
+        : null,
+      nowMs: Date.now(),
+      staleAfterMs: CHAT_PENDING_TURN_SECONDS * 1000,
+    });
+
+    switch (outcome) {
+      case "reserve": {
+        const reservationId = await insertReservation(sql, params);
+        if (reservationId) {
+          return {
+            kind: "acquired",
+            reservationId,
+            requestId: params.requestId,
+          };
+        }
+        // Lost a uniqueness race; re-read state and classify again.
+        continue;
+      }
+      case "replay": {
+        const pair = toReplayPair(requestRows);
+        return pair
+          ? { kind: "replay", question: pair.question, answer: pair.answer }
+          : { kind: "incomplete-turn" };
+      }
+      case "stale-retry": {
+        if (pendingRow) {
+          await claimStaleReservation(sql, {
+            reservationId: pendingRow.id,
+            workspaceItemId: params.workspaceItemId,
+            userId: params.userId,
+          });
+        }
+        // Re-classify against the reclaimed state on the next pass.
+        continue;
+      }
+      case "in-progress":
+        return { kind: "in-progress" };
+      case "request-conflict":
+        return { kind: "request-conflict" };
+      case "incomplete-turn":
+        return { kind: "incomplete-turn" };
+    }
+  }
+
+  // Concurrent writers kept winning; report a retryable in-progress result.
+  return { kind: "in-progress" };
+}
+
+/**
+ * Atomically completes the exact reservation and inserts its answer. The
+ * assistant insert only runs when the token-conditioned update matched, so a
+ * stale attempt can never append an answer to a replacement reservation.
+ */
+async function completeChatTurn(
+  sql: DbClient,
+  params: {
+    reservationId: string;
+    workspaceItemId: string;
+    userId: string;
+    requestId: string;
+    answer: string;
+  },
+): Promise<CompletedTurn> {
+  const txnResults = await sql.transaction((txn) => [
+    txn`
+      UPDATE public.chat_messages
+      SET status = 'complete'
+      WHERE id = ${params.reservationId}
+        AND workspace_item_id = ${params.workspaceItemId}
+        AND user_id = ${params.userId}
+        AND role = 'user'
+        AND status = 'pending'
+        AND request_id = ${params.requestId}
+      RETURNING EXTRACT(EPOCH FROM created_at) AS created_at_epoch
+    `,
+    txn`
+      INSERT INTO public.chat_messages
+        (workspace_item_id, user_id, role, content, status, request_id,
+         created_at)
+      SELECT ${params.workspaceItemId}, ${params.userId}, 'assistant',
+             ${params.answer}, 'complete', ${params.requestId},
+             (now() AT TIME ZONE 'utc')
+      WHERE EXISTS (
+        SELECT 1
+        FROM public.chat_messages
+        WHERE id = ${params.reservationId}
+          AND workspace_item_id = ${params.workspaceItemId}
+          AND user_id = ${params.userId}
+          AND role = 'user'
+          AND status = 'complete'
+          AND request_id = ${params.requestId}
+      )
+      RETURNING EXTRACT(EPOCH FROM created_at) AS created_at_epoch
+    `,
+  ]);
+
+  const completedUser = txnResults[0]?.[0] as ChatMessageRow | undefined;
+  const insertedAnswer = txnResults[1]?.[0] as ChatMessageRow | undefined;
+
+  return {
+    questionCreatedAt: toIsoCreatedAt(completedUser?.created_at_epoch),
+    answerCreatedAt: toIsoCreatedAt(insertedAnswer?.created_at_epoch),
+    reservationCompleted: Boolean(completedUser),
+    assistantPersisted: Boolean(insertedAnswer),
+  };
+}
+
+/** Response for an answer that was generated but not durably saved. */
+function unsavedAnswerResult(
+  question: string,
+  answer: string,
+): AskQuestionResult {
+  return {
+    success: true,
+    question: {
+      role: "user",
+      content: question,
+      createdAt: "",
+    },
+    answer: {
+      role: "assistant",
+      content: answer,
+      createdAt: "",
+    },
+    persisted: false,
+  };
+}
+
 /**
  * Server action: answer a question about a workspace item's saved transcript.
  * Authentication, UUID validation, and ownership are enforced on every
  * request; the transcript and conversation history are always read from the
  * database server-side and never accepted from the client.
+ *
+ * `requestId` is an idempotency key supplied by the client for one logical
+ * submission. It is never an authorization credential: every read and write
+ * stays scoped to the authenticated user and the owned workspace item. When
+ * an older client omits it, a server-generated key still makes the turn
+ * concurrency-safe, though that turn cannot be replayed later.
  */
 export async function askTranscriptQuestionAction({
   workspaceItemId,
   question,
+  requestId,
 }: {
   workspaceItemId: string;
   question: string;
+  requestId?: string;
 }): Promise<AskQuestionResult> {
   const user = await currentUser();
   if (!user) {
@@ -342,13 +721,26 @@ export async function askTranscriptQuestionAction({
     return { success: false, message: "Question cannot be empty" };
   }
 
-  const trimmedQuestion = question.trim();
+  const trimmedQuestion = normalizeChatQuestion(question);
   if (trimmedQuestion.length > MAX_CHAT_QUESTION_CHARS) {
     return {
       success: false,
       message: `Question is too long (over ${MAX_CHAT_QUESTION_CHARS.toLocaleString()} characters).`,
     };
   }
+
+  let effectiveRequestId: string;
+  if (requestId === undefined) {
+    effectiveRequestId = randomUUID();
+  } else if (typeof requestId === "string" && isValidChatRequestId(requestId)) {
+    effectiveRequestId = requestId;
+  } else {
+    return { success: false, message: "Invalid request identifier" };
+  }
+
+  // Set once this attempt owns a reservation, so every failure path can clean
+  // up exactly that row without touching completed history.
+  let releaseReservation: (() => Promise<void>) | null = null;
 
   try {
     const sql = await getDbConnection();
@@ -381,22 +773,66 @@ export async function askTranscriptQuestionAction({
       };
     }
 
-    const history = await loadRecentChatMessages(sql, workspaceItemId, user.id);
+    const acquisition = await acquireChatTurn(sql, {
+      workspaceItemId,
+      userId: user.id,
+      requestId: effectiveRequestId,
+      question: trimmedQuestion,
+    });
 
-    // Duplicate-submit guard: an unanswered user message from the last few
-    // seconds most likely means a request is already in flight.
-    const lastMessage = history[history.length - 1];
-    if (
-      lastMessage?.role === "user" &&
-      lastMessage.createdAt &&
-      Date.now() - Date.parse(lastMessage.createdAt) <
-        PENDING_QUESTION_WINDOW_SECONDS * 1000
-    ) {
+    if (acquisition.kind === "replay") {
+      // The same request already completed; return the stored pair without
+      // calling the provider again.
+      return {
+        success: true,
+        question: acquisition.question,
+        answer: acquisition.answer,
+        persisted: true,
+      };
+    }
+
+    if (acquisition.kind === "in-progress") {
       return {
         success: false,
         message: "Please wait for the previous answer before asking again.",
       };
     }
+
+    if (acquisition.kind === "request-conflict") {
+      // Deliberately excludes the stored question or answer content.
+      return {
+        success: false,
+        message:
+          "This request was already used for a different question. Please send a new request.",
+      };
+    }
+
+    if (acquisition.kind === "incomplete-turn") {
+      return {
+        success: false,
+        message:
+          "A previous answer for this request could not be loaded. Please try again.",
+      };
+    }
+
+    const reservation = acquisition;
+    releaseReservation = async () => {
+      try {
+        await deleteExactReservation(sql, {
+          reservationId: reservation.reservationId,
+          workspaceItemId,
+          userId: user.id,
+          requestId: reservation.requestId,
+        });
+      } catch (cleanupError) {
+        // Cleanup is best-effort; the stale policy recovers a stranded row.
+        console.error("Failed to release chat reservation:", cleanupError);
+      }
+    };
+
+    // Completed turns only: this attempt's pending reservation is filtered out
+    // so it is neither shown nor sent to the model as history.
+    const history = await loadRecentChatMessages(sql, workspaceItemId, user.id);
 
     // Prior user turns give follow-up retrieval its antecedent. Assistant
     // turns are excluded and the current question is not in history yet.
@@ -436,6 +872,9 @@ export async function askTranscriptQuestionAction({
 
     const answer = readChatCompletion(completion);
     if (!answer) {
+      if (releaseReservation) {
+        await releaseReservation();
+      }
       return {
         success: false,
         message:
@@ -443,55 +882,44 @@ export async function askTranscriptQuestionAction({
       };
     }
 
-    // Atomic persistence: the driver's transaction() helper submits both
-    // inserts as a single non-interactive Postgres transaction, so a turn is
-    // saved completely or not at all.
-    let questionCreatedAt = "";
-    let answerCreatedAt = "";
+    // Atomic completion: the transaction only promotes this exact reservation
+    // and inserts its answer when the fencing token still matches. The driver
+    // submits both statements as one non-interactive Postgres transaction.
+    let completed: CompletedTurn | null = null;
     try {
-      const txnResults = await sql.transaction((txn) => [
-        txn`
-          INSERT INTO public.chat_messages
-            (workspace_item_id, user_id, role, content, created_at)
-          VALUES
-            (${workspaceItemId}, ${user.id}, 'user', ${trimmedQuestion},
-             (now() AT TIME ZONE 'utc'))
-          RETURNING EXTRACT(EPOCH FROM created_at) AS created_at_epoch
-        `,
-        txn`
-          INSERT INTO public.chat_messages
-            (workspace_item_id, user_id, role, content, created_at)
-          VALUES
-            (${workspaceItemId}, ${user.id}, 'assistant', ${answer},
-             (now() AT TIME ZONE 'utc'))
-          RETURNING EXTRACT(EPOCH FROM created_at) AS created_at_epoch
-        `,
-      ]);
-
-      questionCreatedAt = toIsoCreatedAt(
-        (txnResults[0]?.[0] as ChatMessageRow | undefined)?.created_at_epoch,
-      );
-      answerCreatedAt = toIsoCreatedAt(
-        (txnResults[1]?.[0] as ChatMessageRow | undefined)?.created_at_epoch,
-      );
+      completed = await completeChatTurn(sql, {
+        reservationId: reservation.reservationId,
+        workspaceItemId,
+        userId: user.id,
+        requestId: reservation.requestId,
+        answer,
+      });
     } catch (persistenceError) {
       // The answer was generated successfully, so return it to the user even
       // though it was not saved. Details are logged server-side only.
       console.error("Failed to persist chat messages:", persistenceError);
-      return {
-        success: true,
-        question: {
-          role: "user",
-          content: trimmedQuestion,
-          createdAt: "",
-        },
-        answer: {
-          role: "assistant",
-          content: answer,
-          createdAt: "",
-        },
-        persisted: false,
-      };
+      if (releaseReservation) {
+        await releaseReservation();
+      }
+      return unsavedAnswerResult(trimmedQuestion, answer);
+    }
+
+    if (!completed) {
+      // Defensive: the catch above always returns, so this is unreachable.
+      return unsavedAnswerResult(trimmedQuestion, answer);
+    }
+
+    const completionOutcome = classifyChatCompletion({
+      persistenceFailed: false,
+      reservationCompleted: completed.reservationCompleted,
+      assistantPersisted: completed.assistantPersisted,
+    });
+
+    if (completionOutcome !== "complete") {
+      // The reservation was reclaimed before this attempt finished, so nothing
+      // was written. Return the generated answer without claiming it was saved
+      // and without appending a second assistant row.
+      return unsavedAnswerResult(trimmedQuestion, answer);
     }
 
     return {
@@ -499,16 +927,20 @@ export async function askTranscriptQuestionAction({
       question: {
         role: "user",
         content: trimmedQuestion,
-        createdAt: questionCreatedAt,
+        createdAt: completed.questionCreatedAt,
       },
       answer: {
         role: "assistant",
         content: answer,
-        createdAt: answerCreatedAt,
+        createdAt: completed.answerCreatedAt,
       },
       persisted: true,
     };
   } catch (error) {
+    if (releaseReservation) {
+      await releaseReservation();
+    }
+
     if (error instanceof IncompleteChatCompletionError) {
       // A truncated or filtered completion must never be saved as an answer.
       console.error("Incomplete chat completion:", error.message);
@@ -520,7 +952,7 @@ export async function askTranscriptQuestionAction({
 
     // Provider and database failures are logged server-side and surfaced as a
     // generic, retry-friendly message. No partial turn is ever persisted on
-    // this path because persistence only runs after a successful model call.
+    // this path because completion only runs after a successful model call.
     console.error("Failed to answer transcript question:", error);
     return {
       success: false,
