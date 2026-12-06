@@ -207,6 +207,11 @@ export default function ChatPanel({
           toast.warning("Reply generated, but it could not be saved.");
         }
       } else {
+        // A conflicting ID can never succeed for this question, so drop it and
+        // let the next explicit submission resolve a fresh one.
+        if (result.reason === "request-conflict") {
+          pendingRequestRef.current = null;
+        }
         // Keep the question text in the composer so the user can retry.
         setSubmitError(result.message);
         // If the question came from a suggestion (composer empty), place it

@@ -118,7 +118,12 @@ type AskQuestionResult =
       answer: ChatMessage;
       persisted: boolean;
     }
-  | { success: false; message: string };
+  | {
+      success: false;
+      message: string;
+      /** Stable code for the turn-acquisition outcomes the client must handle. */
+      reason?: "in-progress" | "request-conflict" | "incomplete-turn";
+    };
 
 type ChatMessageRow = {
   role: string;
@@ -795,6 +800,7 @@ export async function askTranscriptQuestionAction({
       return {
         success: false,
         message: "Please wait for the previous answer before asking again.",
+        reason: "in-progress",
       };
     }
 
@@ -804,6 +810,7 @@ export async function askTranscriptQuestionAction({
         success: false,
         message:
           "This request was already used for a different question. Please send a new request.",
+        reason: "request-conflict",
       };
     }
 
@@ -812,6 +819,7 @@ export async function askTranscriptQuestionAction({
         success: false,
         message:
           "A previous answer for this request could not be loaded. Please try again.",
+        reason: "incomplete-turn",
       };
     }
 
