@@ -10,6 +10,7 @@ const navLinks = [
   { href: "/", label: "Home" },
   { href: "/#how-to-use", label: "How To Use" },
   { href: "/#Features", label: "Features" },
+  { href: "/#pricing", label: "Pricing" },
 ];
 
 const navLinkBase =
@@ -109,9 +110,6 @@ export default function Header() {
               Upload Video
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-            <span className="hidden font-heading text-sm font-semibold text-[#064e3b] lg:inline">
-              Pro
-            </span>
             <UserButton />
           </SignedIn>
           <SignedOut>

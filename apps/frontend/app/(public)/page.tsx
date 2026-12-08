@@ -5,6 +5,7 @@ import HowItWorksSection from "@/components/home/how-it-works-section";
 import CTASection from "@/components/home/cta-section";
 import WhoItsForSection from "@/components/home/who-its-for-section";
 import FaqSection from "@/components/home/faq-section";
+import PricingSection from "@/components/home/pricing-section";
 
 export default function Home() {
   return (
@@ -14,6 +15,7 @@ export default function Home() {
       <BenefitsSection />
       <HowItWorksSection />
       <WhoItsForSection />
+      <PricingSection />
       <FaqSection />
       <CTASection />
     </div>
