@@ -87,9 +87,7 @@ export function classifyChatRequest(
     (row) => row.requestId === input.requestId,
   );
   const userRows = matchingRows.filter((row) => row.role === "user");
-  const assistantRows = matchingRows.filter(
-    (row) => row.role === "assistant",
-  );
+  const assistantRows = matchingRows.filter((row) => row.role === "assistant");
 
   if (userRows.length > 0) {
     // This writer should persist exactly one user row per request. Multiple
@@ -148,9 +146,7 @@ export function classifyChatRequest(
 }
 
 export type ChatCompletionOutcome =
-  | "complete"
-  | "expired"
-  | "persistence-failed";
+  "complete" | "expired" | "persistence-failed";
 
 export type ClassifyChatCompletionInput = {
   /** True when the completion transaction itself threw. */

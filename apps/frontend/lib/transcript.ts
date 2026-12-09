@@ -424,9 +424,7 @@ export function sampleChunks(
  * prove the transcript lacks the information.
  */
 export type QuestionPartStatus =
-  | "covered"
-  | "no-lexical-match"
-  | "not-selected";
+  "covered" | "no-lexical-match" | "not-selected";
 
 export type QuestionPartCoverage = {
   /** The question part exactly as it was split for retrieval. */
