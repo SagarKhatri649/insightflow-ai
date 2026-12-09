@@ -101,7 +101,6 @@ export default function DownloadPdfButton({
       ref={buttonRef}
       type="button"
       size="sm"
-      variant="outline"
       onClick={handleDownload}
       disabled={isDownloading}
       aria-busy={isDownloading}
@@ -110,7 +109,7 @@ export default function DownloadPdfButton({
           ? "Preparing PDF report"
           : "Download video insight report as PDF"
       }
-      className="h-9 rounded-lg border-[#dee1e6] bg-white px-3.5 font-heading text-xs font-semibold text-[#064e3b] shadow-2xs hover:border-[#064e3b] hover:bg-[#ecfdf5] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      className="h-10 w-full rounded-xl bg-[#064e3b] px-4 font-heading text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#04382b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
     >
       {isDownloading ? (
         <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />

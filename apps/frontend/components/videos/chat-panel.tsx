@@ -305,20 +305,17 @@ export default function ChatPanel({
   return (
     <section
       aria-labelledby="chat-transcript-heading"
-      className="rounded-xl border border-[#dee1e6] bg-white p-5 shadow-sm sm:p-7"
+      className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border border-[#dee1e6] bg-white shadow-sm lg:min-h-[460px]"
     >
       {/* Header: title and capability note */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#dee1e6] pb-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ecfdf5] text-[#064e3b]">
-            <MessageCircle
-              aria-hidden="true"
-              className="h-4 w-4 text-[#064e3b]"
-            />
+      <div className="flex shrink-0 items-center gap-3 border-b border-[#dee1e6] px-5 py-3">
+        <div className="inline-flex items-center gap-2 rounded-lg border border-[#dee1e6] bg-[#f1f3f5] px-3 py-1.5">
+          <div className="flex h-4 w-4 items-center justify-center text-[#064e3b]">
+            <MessageCircle aria-hidden="true" className="h-3.5 w-3.5" />
           </div>
           <h2
             id="chat-transcript-heading"
-            className="font-heading text-base font-bold text-[#064e3b] sm:text-lg"
+            className="font-heading text-xs font-semibold text-[#0f172a]"
           >
             Chat with Transcript
           </h2>
@@ -326,8 +323,8 @@ export default function ChatPanel({
       </div>
 
       {!hasTranscript ? (
-        <div className="rounded-lg bg-[#f8faf9] p-5 text-sm leading-6 text-[#5f6368] sm:p-6">
-          <p>
+        <div className="flex flex-1 items-center justify-center p-5 text-center">
+          <p className="max-w-md text-sm leading-6 text-[#5f6368]">
             Chat becomes available once transcription is complete. Check back
             after the transcript is ready.
           </p>
@@ -343,7 +340,11 @@ export default function ChatPanel({
             aria-relevant="additions"
             aria-busy={isLoadingHistory || isSubmitting}
             tabIndex={0}
-            className="max-h-[min(60vh,32rem)] overflow-y-auto rounded-lg border border-[#dee1e6]/60 bg-[#f8faf9] p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 sm:p-5"
+            className={`min-h-[8rem] max-h-[min(60vh,32rem)] flex-1 overflow-y-auto bg-white px-5 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#064e3b] ${
+              messages.length === 0 && !isLoadingHistory && !loadError
+                ? "flex items-center justify-center text-center"
+                : ""
+            }`}
           >
             {isLoadingHistory ? (
               <p className="flex items-center gap-2 text-sm text-[#5f6368]">
@@ -421,11 +422,9 @@ export default function ChatPanel({
           {/* Suggested questions: permanent expandable cards, independent of
               the conversation and the composer. */}
           {hasTranscript && !isLoadingHistory && !loadError && (
-            <div className="mt-3">
-              <h3 className="mb-2 font-heading text-sm font-semibold text-[#064e3b]">
-                Suggested questions
-              </h3>
-              <div className="flex flex-col gap-2">
+            <div className="shrink-0 px-5 pb-3">
+              <h3 className="sr-only">Suggested questions</h3>
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 {SUGGESTED_QUESTIONS.map((suggestion, index) => {
                   const state = suggestedAnswers[suggestion] ?? {
                     status: "idle" as const,
@@ -441,7 +440,9 @@ export default function ChatPanel({
                   return (
                     <div
                       key={suggestion}
-                      className="rounded-lg border border-[#dee1e6] bg-white shadow-2xs"
+                      className={`max-w-full border border-[#dee1e6] bg-white shadow-2xs ${
+                        expanded ? "w-full rounded-xl" : "w-fit rounded-full"
+                      }`}
                     >
                       <span
                         role="status"
@@ -456,7 +457,9 @@ export default function ChatPanel({
                         onClick={() => toggleSuggested(suggestion)}
                         aria-expanded={expanded}
                         aria-controls={bodyId}
-                        className="flex w-full items-center justify-between gap-3 rounded-lg bg-white px-3.5 py-2.5 text-left text-sm font-semibold text-[#064e3b] transition-colors hover:bg-[#ecfdf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+                        className={`flex w-full items-center justify-between gap-2 px-3.5 py-1.5 text-left text-xs font-medium text-[#202124] transition-colors hover:bg-[#ecfdf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 ${
+                          expanded ? "rounded-t-xl" : "rounded-full"
+                        }`}
                       >
                         <span>{suggestion}</span>
                         <ChevronDown
@@ -470,7 +473,7 @@ export default function ChatPanel({
                         id={bodyId}
                         hidden={!expanded}
                         aria-busy={state.status === "loading"}
-                        className="rounded-b-lg border-t border-[#dee1e6]/60 bg-[#f8faf9] px-3.5 py-3"
+                        className="rounded-b-xl border-t border-[#dee1e6]/60 bg-[#f8faf9] px-3.5 py-3"
                       >
                         {state.status === "loading" ? (
                           <p className="flex items-center gap-2 text-sm text-[#5f6368]">
@@ -543,32 +546,28 @@ export default function ChatPanel({
           )}
 
           {/* Composer */}
-          <div className="mt-4 flex flex-col gap-2">
+          <div className="mt-auto shrink-0 border-t border-[#dee1e6] px-5 pb-4 pt-3">
             <label htmlFor="chat-question-input" className="sr-only">
               Ask a question about the transcript
             </label>
-            <textarea
-              id="chat-question-input"
-              ref={questionInputRef}
-              value={question}
-              onChange={(event) => setQuestion(event.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Ask a question about the transcript…"
-              rows={3}
-              disabled={isSubmitting}
-              className="w-full resize-none rounded-lg border border-[#dee1e6] bg-white px-3 py-2 text-sm text-[#202124] shadow-sm transition-[border-color,box-shadow] outline-none placeholder:text-[#9aa0a6] focus-visible:border-[#064e3b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
-            />
-            <div className="flex items-center justify-between gap-3">
-              <p className="hidden text-xs text-[#5f6368] sm:block">
-                Press Enter to send, Shift + Enter for a new line. Answers come
-                from the transcript only.
-              </p>
+            <div className="flex items-end gap-2 rounded-2xl border border-[#dee1e6] bg-[#f8fafc] px-3.5 py-2 transition-colors focus-within:border-[#064e3b] focus-within:bg-white focus-within:ring-1 focus-within:ring-[#064e3b]">
+              <textarea
+                id="chat-question-input"
+                ref={questionInputRef}
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Ask a question about the transcript…"
+                rows={3}
+                disabled={isSubmitting}
+                className="min-w-0 flex-1 resize-none border-0 bg-transparent p-1 text-sm leading-relaxed text-[#202124] outline-none placeholder:text-[#9aa0a6] focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
+              />
               <Button
                 type="button"
                 size="sm"
                 onClick={handleSubmit}
                 disabled={!canSubmit}
-                className="ml-auto h-9 rounded-lg bg-[#064e3b] px-3.5 font-heading text-xs font-semibold text-white shadow-sm hover:bg-[#04382b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="ml-auto h-9 shrink-0 rounded-xl bg-[#064e3b] px-3.5 font-heading text-xs font-semibold text-white shadow-sm hover:bg-[#04382b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <Loader2
@@ -580,6 +579,12 @@ export default function ChatPanel({
                 )}
                 {isSubmitting ? "Sending…" : "Send"}
               </Button>
+            </div>
+            <div className="mt-1 flex justify-end">
+              <p className="text-center text-xs text-[#5f6368]">
+                Press Enter to send, Shift + Enter for a new line. Answers come
+                from the transcript only.
+              </p>
             </div>
           </div>
         </>

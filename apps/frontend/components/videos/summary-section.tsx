@@ -84,7 +84,7 @@ export default function SummarySection({
     <section
       aria-labelledby="ai-summary-heading"
       aria-busy={isGenerating}
-      className="rounded-xl border border-[#a7f3d0] bg-[#ecfdf5] p-5 shadow-sm sm:p-7"
+      className="rounded-2xl border border-[#dee1e6] bg-white p-4 shadow-sm sm:p-5"
     >
       <p
         role="status"
@@ -96,7 +96,7 @@ export default function SummarySection({
       </p>
 
       {/* Header: title and generate action */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#a7f3d0]/70 pb-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#dee1e6] pb-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#064e3b] shadow-2xs">
             <Lightbulb aria-hidden="true" className="h-4 w-4 text-[#064e3b]" />
@@ -105,7 +105,7 @@ export default function SummarySection({
             id="ai-summary-heading"
             ref={summaryHeadingRef}
             tabIndex={-1}
-            className="rounded font-heading text-base font-bold text-[#064e3b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#ecfdf5] sm:text-lg"
+            className="rounded font-heading text-base font-bold text-[#064e3b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 focus-visible:ring-offset-white sm:text-lg"
           >
             AI Summary
           </h2>
@@ -118,7 +118,7 @@ export default function SummarySection({
             ref={generateButtonRef}
             onClick={handleGenerate}
             disabled={isGenerating}
-            className="h-9 rounded-lg bg-[#064e3b] px-3.5 font-heading text-xs font-semibold text-white shadow-sm hover:bg-[#04382b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-9 rounded-lg border border-[#a7f3d0] bg-[#ecfdf5] px-3.5 font-heading text-xs font-semibold whitespace-nowrap text-[#064e3b] shadow-sm hover:bg-[#d1fae5] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isGenerating ? (
               <Loader2
@@ -139,7 +139,7 @@ export default function SummarySection({
           role="region"
           aria-label="Summary content"
           tabIndex={0}
-          className="max-h-[min(70vh,50rem)] overflow-y-auto rounded-lg border border-[#a7f3d0]/70 bg-white p-5 text-sm leading-7 text-[#3c4043] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 sm:p-6 sm:text-base"
+          className="max-h-[min(65vh,44rem)] overflow-y-auto rounded-xl border border-[#a7f3d0]/70 bg-[#ecfdf5]/40 p-4 text-sm leading-6 text-[#3c4043] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 sm:p-5 sm:text-base"
         >
           <div className="sm:max-w-[75ch]">
             <MarkdownContent

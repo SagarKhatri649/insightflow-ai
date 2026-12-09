@@ -118,10 +118,10 @@ export default function TranscriptPanel({
   return (
     <section
       aria-labelledby="transcript-heading"
-      className="rounded-xl border border-[#dee1e6] bg-white p-5 shadow-sm sm:p-7"
+      className="rounded-2xl border border-[#dee1e6] bg-white p-4 shadow-sm sm:p-5"
     >
       {/* Header: title, counts, actions and search */}
-      <div className="mb-4 border-b border-[#dee1e6] pb-4">
+      <div className="mb-3 border-b border-[#dee1e6] pb-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ecfdf5] text-[#064e3b]">
@@ -204,7 +204,7 @@ export default function TranscriptPanel({
         role="region"
         aria-label="Transcript content"
         tabIndex={0}
-        className="max-h-[min(70vh,50rem)] overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[#dee1e6]/60 bg-[#f8faf9] p-5 text-sm leading-7 text-[#3c4043] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 sm:p-6 sm:text-base"
+        className="max-h-[min(65vh,44rem)] overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-[#dee1e6]/60 bg-[#f8faf9] p-4 text-sm leading-6 text-[#3c4043] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 sm:p-5 sm:text-base"
       >
         <div className="sm:max-w-[75ch]">
           {highlight ? highlight.nodes : transcript}

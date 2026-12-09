@@ -88,7 +88,7 @@ function StatusMessage({ item }: { item: WorkspaceItem }) {
     return (
       <div
         role="alert"
-        className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 shadow-sm"
+        className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 shadow-sm"
       >
         <h2 className="mb-1 font-heading text-base font-bold sm:text-lg">
           Transcription Failed
@@ -114,7 +114,7 @@ function StatusMessage({ item }: { item: WorkspaceItem }) {
   return (
     <div
       role="status"
-      className="rounded-xl border border-dashed border-[#dee1e6] bg-white p-8 text-center shadow-sm sm:p-12"
+      className="rounded-2xl border border-dashed border-[#dee1e6] bg-white p-8 text-center shadow-sm sm:p-12"
     >
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ecfdf5] text-[#064e3b]">
         <Clock3 aria-hidden="true" className="h-6 w-6 text-[#10b981]" />
@@ -229,11 +229,11 @@ export default async function VideoWorkspacePage({
     item.file_type === "video/youtube" || Boolean(item.youtube_video_id);
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
       {/* Top Navigation */}
       <Link
         href="/posts"
-        className="group mb-6 inline-flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-[#064e3b] transition-colors hover:bg-[#ecfdf5] hover:text-[#04382b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+        className="group mb-4 inline-flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-[#064e3b] transition-colors hover:bg-[#ecfdf5] hover:text-[#04382b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
       >
         <ArrowLeft
           aria-hidden="true"
@@ -242,69 +242,73 @@ export default async function VideoWorkspacePage({
         Back to video library
       </Link>
 
-      {/* Header Section */}
-      <header className="mb-7">
-        {isYouTubeItem && (
-          <div className="mb-4 w-full max-w-md overflow-hidden rounded-xl border border-[#dee1e6] bg-[#f8faf9] shadow-sm sm:max-w-lg">
-            <VideoThumbnail
-              youtubeVideoId={item.youtube_video_id}
-              fileUrl={item.file_url}
-              alt=""
-              className="aspect-video w-full object-cover"
-              fallback={
-                <div
-                  aria-hidden="true"
-                  className="flex aspect-video w-full items-center justify-center bg-[#f8faf9] text-[#064e3b]"
+      {/* Main Workspace */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* Video Details */}
+          <header className="rounded-2xl border border-[#dee1e6] bg-white p-4 shadow-sm">
+            {isYouTubeItem && (
+              <div className="mb-3.5 w-full overflow-hidden rounded-xl bg-[#1f2937]">
+                <VideoThumbnail
+                  youtubeVideoId={item.youtube_video_id}
+                  fileUrl={item.file_url}
+                  alt=""
+                  className="aspect-video w-full object-cover"
+                  fallback={
+                    <div
+                      aria-hidden="true"
+                      className="flex aspect-video w-full items-center justify-center bg-[#1f2937] text-white"
+                    >
+                      <Play className="h-8 w-8 fill-white/25" />
+                    </div>
+                  }
+                />
+              </div>
+            )}
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <h1
+                  title={item.file_name}
+                  className="min-w-0 break-words font-heading text-base leading-snug font-bold tracking-tight text-[#0f172a] sm:text-lg"
                 >
-                  <Play className="h-8 w-8 fill-[#064e3b]/20" />
-                </div>
-              }
-            />
-          </div>
-        )}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 lg:flex-1">
-            <h1
-              title={item.file_name}
-              className="break-words font-heading text-2xl font-bold tracking-tight text-[#064e3b] sm:text-3xl lg:truncate"
-            >
-              {item.file_name}
-            </h1>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <DownloadPdfButton
-              workspaceItemId={item.id}
-              fileName={item.file_name}
-              hasSummary={Boolean(item.summary?.trim())}
-            />
-            <Badge
-              variant="outline"
-              className={`w-fit shrink-0 text-xs font-semibold ${getStatusClasses(item.status)}`}
-            >
-              {statusLabels[item.status] ?? "Unknown status"}
-            </Badge>
-          </div>
+                  {item.file_name}
+                </h1>
+                <Badge
+                  variant="outline"
+                  className={`w-fit shrink-0 text-xs font-semibold ${getStatusClasses(item.status)}`}
+                >
+                  {statusLabels[item.status] ?? "Unknown status"}
+                </Badge>
+              </div>
+
+              {metadataParts.length > 0 && (
+                <p className="text-xs leading-5 text-[#5f6368]">
+                  {metadataParts.join(" • ")}
+                </p>
+              )}
+
+              <DownloadPdfButton
+                workspaceItemId={item.id}
+                fileName={item.file_name}
+                hasSummary={Boolean(item.summary?.trim())}
+              />
+            </div>
+          </header>
+
+          <StatusMessage item={item} />
         </div>
 
-        {metadataParts.length > 0 && (
-          <p className="mt-2 text-sm leading-6 text-[#5f6368]">
-            {metadataParts.join(" • ")}
-          </p>
-        )}
-      </header>
-
-      {/* Main Status / Full Transcript Section */}
-      <div className="flex flex-col gap-6">
-        <SummarySection
-          workspaceItemId={item.id}
-          initialSummary={item.summary}
-          hasTranscript={Boolean(item.transcript?.trim())}
-        />
-        <StatusMessage item={item} />
-        <ChatPanel
-          workspaceItemId={item.id}
-          hasTranscript={Boolean(item.transcript?.trim())}
-        />
+        <div className="flex min-w-0 flex-col gap-4">
+          <ChatPanel
+            workspaceItemId={item.id}
+            hasTranscript={Boolean(item.transcript?.trim())}
+          />
+          <SummarySection
+            workspaceItemId={item.id}
+            initialSummary={item.summary}
+            hasTranscript={Boolean(item.transcript?.trim())}
+          />
+        </div>
       </div>
     </div>
   );
