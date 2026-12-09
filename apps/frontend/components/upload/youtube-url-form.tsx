@@ -115,25 +115,24 @@ export default function YouTubeUrlForm({
   }
 
   return (
-    <div className="w-full rounded-xl border border-[#dee1e6] bg-white p-4 shadow-sm sm:p-5">
-      <div className="mb-3 flex items-start gap-2.5">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#ecfdf5]">
-          <Youtube aria-hidden="true" className="h-4 w-4 text-[#10b981]" />
+    <div className="flex h-full w-full flex-col rounded-xl border border-[#e2e8f0] bg-white p-4 shadow-sm transition-colors duration-200 hover:border-[#cbd5e1] sm:p-5">
+      <div className="mb-4 flex items-start gap-3.5">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-red-200/70 bg-red-50">
+          <Youtube aria-hidden="true" className="h-5 w-5 text-red-500" />
         </span>
         <div className="min-w-0">
-          <h2 className="font-heading text-sm font-bold text-[#064e3b]">
-            Import from YouTube
+          <h2 className="font-heading text-sm font-bold text-[#0f172a]">
+            Paste a YouTube link
           </h2>
-          <p className="mt-0.5 text-xs leading-5 text-[#5f6368]">
-            Paste a YouTube link. We use existing captions when available, or
-            generate a transcript with AI.
+          <p className="mt-0.5 text-sm leading-5 text-[#5f6368]">
+            Uses captions when available, or transcribes with AI.
           </p>
         </div>
       </div>
       <form
         onSubmit={handleSubmit}
         aria-busy={isProcessing}
-        className="flex w-full flex-col gap-3 sm:flex-row sm:items-end"
+        className="mt-auto flex w-full flex-col gap-3 sm:flex-row sm:items-center"
       >
         <p className="sr-only" role="status" aria-live="polite">
           {isProcessing
@@ -141,10 +140,7 @@ export default function YouTubeUrlForm({
             : ""}
         </p>
         <div className="min-w-0 flex-1">
-          <label
-            htmlFor={inputId}
-            className="mb-1.5 block font-heading text-xs font-semibold text-[#064e3b]"
-          >
+          <label htmlFor={inputId} className="sr-only">
             YouTube link
           </label>
           <Input
@@ -158,13 +154,13 @@ export default function YouTubeUrlForm({
             disabled={isProcessing}
             aria-describedby={helpId}
             onChange={(e) => setUrl(e.target.value)}
-            className="h-10 border-[#dee1e6] bg-white text-sm text-[#3c4043] placeholder:text-[#979797] focus-visible:border-[#10b981] focus-visible:ring-[#064e3b]/20"
+            className="h-9 border-[#e2e8f0] bg-[#f8fafc] text-sm text-[#0f172a] placeholder:text-[#94a3b8] focus-visible:border-[#064e3b] focus-visible:ring-[#064e3b]/20"
           />
         </div>
         <Button
           type="submit"
           disabled={isProcessing}
-          className="h-10 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#064e3b] px-5 font-heading text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#04382b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          className="h-9 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#064e3b] px-5 font-heading text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#04382b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
           {isProcessing ? (
             <Loader2
@@ -177,7 +173,7 @@ export default function YouTubeUrlForm({
           <span>{isProcessing ? "Importing…" : "Import"}</span>
         </Button>
       </form>
-      <p id={helpId} className="mt-2 text-xs leading-5 text-[#5f6368]">
+      <p id={helpId} className="sr-only">
         Captions are used when available. Videos without captions are
         transcribed with AI, which can take a minute or two.
       </p>

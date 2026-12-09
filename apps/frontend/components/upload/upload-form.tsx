@@ -355,7 +355,7 @@ export default function UploadForm({
           <div
             className={
               isCompact
-                ? "w-full"
+                ? "h-full w-full rounded-xl border border-[#a7f3d0] bg-white p-4 shadow-sm transition-colors duration-200 hover:border-[#064e3b]/50 sm:p-5"
                 : "w-full rounded-xl border border-[#dee1e6] bg-white p-6 shadow-sm sm:p-8 md:p-10"
             }
           >
@@ -371,7 +371,7 @@ export default function UploadForm({
                 aria-busy={isProcessing}
                 className={
                   isCompact
-                    ? "flex w-full flex-col gap-3 sm:flex-row sm:items-center"
+                    ? "flex w-full flex-col gap-3 sm:flex-row sm:items-end"
                     : undefined
                 }
               >
@@ -385,7 +385,7 @@ export default function UploadForm({
                 <div
                   className={`group flex w-full flex-col transition-colors duration-200 ${
                     isCompact
-                      ? "min-w-0 flex-1 justify-center gap-2 rounded-xl border border-dashed border-[#10b981] bg-[#ecfdf5] p-3 hover:bg-[#e6fbf2] hover:shadow-sm focus-within:ring-2 focus-within:ring-[#064e3b] focus-within:ring-offset-2"
+                      ? "min-w-0 flex-1 justify-center gap-2 rounded-lg border border-transparent bg-transparent p-0 hover:bg-transparent hover:shadow-none focus-within:ring-2 focus-within:ring-[#064e3b] focus-within:ring-offset-2"
                       : "items-center justify-center rounded-xl border-2 border-dashed border-[#dee1e6] bg-[#f8faf9] px-6 py-11 text-center hover:border-[#064e3b]/60 hover:bg-[#ecfdf5]/50 focus-within:ring-2 focus-within:ring-[#064e3b] focus-within:ring-offset-2"
                   } ${isDragging ? "border-[#064e3b] bg-[#ecfdf5]" : ""}`}
                   onDragEnter={handleDragEnter}
@@ -404,9 +404,9 @@ export default function UploadForm({
                       <label
                         htmlFor={fileInputId}
                         aria-label="Choose an audio or video file"
-                        className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#d1fae5] bg-white text-[#10b981] shadow-sm transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md hover:border-[#10b981]"
+                        className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b] transition-colors duration-150 hover:bg-[#d1fae5]"
                       >
-                        <Upload aria-hidden="true" className="h-4 w-4" />
+                        <Upload aria-hidden="true" className="h-5 w-5" />
                       </label>
                     )}
                     <div
@@ -418,7 +418,7 @@ export default function UploadForm({
                         id={headingId}
                         className={
                           isCompact
-                            ? "font-heading text-sm font-bold text-[#064e3b]"
+                            ? "font-heading text-sm font-bold text-[#0f172a]"
                             : "sr-only"
                         }
                       >
@@ -444,7 +444,7 @@ export default function UploadForm({
                           htmlFor={fileInputId}
                           className={
                             isCompact
-                              ? "inline-flex cursor-pointer items-center rounded-lg border border-[#dee1e6] bg-white px-2.5 py-1.5 font-medium text-[#064e3b] shadow-sm transition-colors hover:border-[#10b981]"
+                              ? "inline-flex cursor-pointer items-center rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2 text-sm font-medium text-[#0f172a] transition-colors hover:border-[#064e3b]/40 hover:bg-white"
                               : "cursor-pointer font-semibold text-[#064e3b] underline decoration-[#064e3b]/50 underline-offset-4 transition-colors hover:decoration-[#064e3b]"
                           }
                         >
@@ -566,7 +566,7 @@ export default function UploadForm({
                     type="submit"
                     disabled={isProcessing}
                     className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#064e3b] px-6 font-heading font-bold text-white shadow-sm transition-colors hover:bg-[#04382b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
-                      isCompact ? "h-10 text-sm" : "h-10 text-sm sm:px-6"
+                      isCompact ? "h-9 text-sm" : "h-10 text-sm sm:px-6"
                     }`}
                   >
                     {isProcessing ? (

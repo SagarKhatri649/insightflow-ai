@@ -110,119 +110,41 @@ export default async function DashboardPage() {
   ).length;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="mx-auto w-full max-w-7xl space-y-7 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       {/* Welcome Section */}
-      <section>
-        <div className="max-w-2xl">
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-[#064e3b] sm:text-3xl">
+      <section className="space-y-1.5">
+        <div className="max-w-4xl">
+          <h1 className="font-heading text-3xl font-bold tracking-tight text-[#0f172a] sm:text-4xl">
             Welcome back, {displayName}
           </h1>
-          <p className="mt-2 text-sm leading-6 text-[#5f6368] sm:text-base">
+          <p className="text-base leading-relaxed text-[#475569]">
             Ready to turn your videos into actionable insights? Upload a file to
             create a transcript, summary, and key points.
           </p>
         </div>
       </section>
 
-      {/* Quick Upload */}
-      <section aria-label="Quick upload" className="mt-6 sm:mt-8">
-        <UploadForm variant="compact" />
-      </section>
+      <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
+        {/* Quick Upload */}
+        <section
+          aria-label="Quick upload"
+          className="flex min-w-0 [&>section]:h-full [&>section>div]:h-full"
+        >
+          <UploadForm variant="compact" />
+        </section>
 
-      {/* YouTube Import */}
-      <section aria-label="Import from YouTube" className="mt-6 sm:mt-8">
-        <YouTubeUrlForm />
-      </section>
-
-      {/* Workspace Summary */}
-      <section
-        aria-labelledby="workspace-summary-heading"
-        className="mt-6 rounded-xl border border-[#dee1e6] bg-white p-6 shadow-sm sm:mt-8"
-      >
-        <div className="flex flex-col gap-3 border-b border-[#dee1e6] pb-5 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2
-              id="workspace-summary-heading"
-              className="font-heading text-xs font-bold tracking-wider text-[#064e3b] uppercase"
-            >
-              Workspace Summary
-            </h2>
-            <p className="mt-1 text-sm text-[#5f6368]">
-              {workspaceError
-                ? "Summary is temporarily unavailable."
-                : "Based on your 5 most recent items."}
-            </p>
-          </div>
-          <span
-            className={`inline-flex w-fit shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-              workspaceError
-                ? "border-red-200 bg-red-50 text-red-700"
-                : "border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]"
-            }`}
-          >
-            {workspaceError ? "Unavailable" : "Latest 5"}
-          </span>
-        </div>
-
-        <div className="grid gap-4 pt-5 sm:grid-cols-2">
-          <div className="rounded-lg border border-[#dee1e6] bg-[#f8faf9] p-5">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-semibold text-[#202124]">
-                Recent uploads
-              </span>
-              <span className="font-heading text-3xl font-bold text-[#064e3b]">
-                {workspaceError ? (
-                  <>
-                    <span aria-hidden="true">—</span>
-                    <span className="sr-only">Unavailable</span>
-                  </>
-                ) : (
-                  workspaceItems.length
-                )}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-[#5f6368]">
-              Files shown in this view
-            </p>
-          </div>
-
-          <div className="rounded-lg border border-[#dee1e6] bg-[#f8faf9] p-5">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-semibold text-[#202124]">
-                Transcripts ready
-              </span>
-              <span className="font-heading text-3xl font-bold text-[#064e3b]">
-                {workspaceError ? (
-                  <>
-                    <span aria-hidden="true">—</span>
-                    <span className="sr-only">Unavailable</span>
-                  </>
-                ) : (
-                  readyCount
-                )}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-[#5f6368]">
-              Available for review and export
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-5 flex items-center gap-1.5 border-t border-[#dee1e6] pt-4 text-xs text-[#5f6368]">
-          <Info
-            aria-hidden="true"
-            className="h-3.5 w-3.5 shrink-0 text-[#064e3b]"
-          />
-          <span>Fast AI transcription powered by Groq</span>
-        </div>
-      </section>
+        {/* YouTube Import */}
+        <section aria-label="Import from YouTube" className="flex min-w-0">
+          <YouTubeUrlForm />
+        </section>
+      </div>
 
       {/* Recent Videos Section */}
-      <section aria-labelledby="recent-videos-heading" className="mt-10">
-        <div className="mb-4 flex items-center justify-between gap-3">
+      <section aria-labelledby="recent-videos-heading" className="space-y-3.5">
+        <div className="flex items-center justify-between gap-3">
           <h2
             id="recent-videos-heading"
-            className="font-heading text-lg font-bold text-[#064e3b]"
+            className="font-heading text-base font-semibold text-[#064e3b] md:text-lg"
           >
             Recent Videos
           </h2>
@@ -310,10 +232,10 @@ export default async function DashboardPage() {
                   Boolean(item.youtube_video_id) ||
                   Boolean(parseYouTubeUrl(item.file_url ?? "")?.videoId);
 
-                const statusTile = (
+                const renderStatusTile = (sizeClass: string) => (
                   <div
                     aria-hidden="true"
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${getStatusTileClasses(item.status)}`}
+                    className={`flex ${sizeClass} shrink-0 items-center justify-center ${getStatusTileClasses(item.status)}`}
                   >
                     {isCompleted ? (
                       <Play className="ml-0.5 h-4 w-4 fill-[#064e3b] text-[#064e3b]" />
@@ -337,11 +259,11 @@ export default async function DashboardPage() {
                           youtubeVideoId={item.youtube_video_id}
                           fileUrl={item.file_url}
                           alt=""
-                          className="h-10 w-10 shrink-0 rounded-lg object-cover"
-                          fallback={statusTile}
+                          className="h-9 w-16 shrink-0 rounded-md object-cover"
+                          fallback={renderStatusTile("h-9 w-16 rounded-md")}
                         />
                       ) : (
-                        statusTile
+                        renderStatusTile("h-10 w-10 rounded-lg")
                       )}
                       <span
                         className="truncate text-sm font-semibold text-[#202124]"
@@ -408,6 +330,89 @@ export default async function DashboardPage() {
             </ul>
           </div>
         )}
+      </section>
+
+      {/* Workspace Summary */}
+      <section
+        aria-labelledby="workspace-summary-heading"
+        className="rounded-xl border border-[#dee1e6] bg-white p-5 shadow-sm sm:p-6"
+      >
+        <div className="flex flex-col gap-3 border-b border-[#dee1e6] pb-5 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2
+              id="workspace-summary-heading"
+              className="font-heading text-xs font-bold tracking-wider text-[#064e3b] uppercase"
+            >
+              Workspace Summary
+            </h2>
+            <p className="mt-1 text-sm text-[#5f6368]">
+              {workspaceError
+                ? "Summary is temporarily unavailable."
+                : "Based on your 5 most recent items."}
+            </p>
+          </div>
+          <span
+            className={`inline-flex w-fit shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+              workspaceError
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]"
+            }`}
+          >
+            {workspaceError ? "Unavailable" : "Latest 5"}
+          </span>
+        </div>
+
+        <div className="grid gap-4 pt-5 sm:grid-cols-2">
+          <div className="rounded-xl border border-[#dee1e6] bg-[#f8faf9] px-5 py-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-semibold text-[#202124]">
+                Recent uploads
+              </span>
+              <span className="font-heading text-3xl font-bold text-[#064e3b]">
+                {workspaceError ? (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">Unavailable</span>
+                  </>
+                ) : (
+                  workspaceItems.length
+                )}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-[#5f6368]">
+              Files shown in this view
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[#dee1e6] bg-[#f8faf9] px-5 py-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-semibold text-[#202124]">
+                Transcripts ready
+              </span>
+              <span className="font-heading text-3xl font-bold text-[#064e3b]">
+                {workspaceError ? (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">Unavailable</span>
+                  </>
+                ) : (
+                  readyCount
+                )}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-[#5f6368]">
+              Available for review and export
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-5 flex items-center gap-1.5 border-t border-[#dee1e6] pt-4 text-xs text-[#5f6368]">
+          <Info
+            aria-hidden="true"
+            className="h-3.5 w-3.5 shrink-0 text-[#064e3b]"
+          />
+          <span>Fast AI transcription powered by Groq</span>
+        </div>
       </section>
     </div>
   );
