@@ -1,35 +1,29 @@
 import Link from "next/link";
 
+const footerLinkClass =
+  "inline-flex items-center rounded-sm py-1 transition-colors duration-200 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ecfdf5] focus-visible:ring-offset-2 focus-visible:ring-offset-[#064e3b]";
+
 export default function Footer() {
   return (
-    <footer className="border-t border-emerald-900/50 bg-[#04382b] px-6 py-8 text-sm text-[#ecfdf5] md:px-10">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-center lg:flex-row lg:text-left">
-        <p className="font-medium">
+    <footer className="border-t border-white/15 bg-[#064e3b] px-6 py-8 text-xs text-emerald-100/80 lg:px-8 md:text-sm">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 md:flex-row">
+        <p className="font-medium text-emerald-50">
           © {new Date().getFullYear()} InsightFlow. All rights reserved.
         </p>
-        <p className="font-normal text-emerald-300/80">
+        <p className="text-emerald-200/75">
           Video insights, without the extra hours.
         </p>
         <nav
           aria-label="Footer"
-          className="flex flex-wrap justify-center gap-6 text-emerald-100/80 lg:justify-end"
+          className="flex flex-wrap items-center justify-center gap-6"
         >
-          <Link
-            href="/privacy"
-            className="inline-flex items-center rounded-sm py-1 transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ecfdf5] focus-visible:ring-offset-2 focus-visible:ring-offset-[#04382b]"
-          >
+          <Link href="/privacy" className={footerLinkClass}>
             Privacy
           </Link>
-          <Link
-            href="/terms"
-            className="inline-flex items-center rounded-sm py-1 transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ecfdf5] focus-visible:ring-offset-2 focus-visible:ring-offset-[#04382b]"
-          >
+          <Link href="/terms" className={footerLinkClass}>
             Terms
           </Link>
-          <Link
-            href="/contact"
-            className="inline-flex items-center rounded-sm py-1 transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ecfdf5] focus-visible:ring-offset-2 focus-visible:ring-offset-[#04382b]"
-          >
+          <Link href="/contact" className={footerLinkClass}>
             Contact
           </Link>
         </nav>

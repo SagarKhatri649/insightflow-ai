@@ -14,16 +14,16 @@ const navLinks = [
 ];
 
 const navLinkBase =
-  "rounded-md text-sm font-semibold text-[#3c4043] transition-colors duration-200 hover:bg-[#ecfdf5] hover:text-[#064e3b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2";
+  "rounded-sm text-sm font-medium text-[#3c4043] transition-colors duration-200 hover:text-[#064e3b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2";
 
-const navLinkClass = `${navLinkBase} px-3 py-2`;
+const navLinkClass = `${navLinkBase} whitespace-nowrap`;
 
-const mobileNavLinkClass = `${navLinkBase} block px-3 py-3`;
+const mobileNavLinkClass = `${navLinkBase} block py-2`;
 
 const primaryActionBase =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-[#064e3b] px-5 font-heading text-sm font-bold text-white shadow-sm transition-colors duration-200 hover:bg-[#04382b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2";
+  "inline-flex items-center justify-center gap-2 rounded-lg bg-[#064e3b] px-4 font-heading text-sm font-medium text-white shadow-sm transition-[background-color,box-shadow,transform] duration-200 hover:bg-[#075a44] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0";
 
-const primaryActionClass = `${primaryActionBase} py-2.5`;
+const primaryActionClass = `${primaryActionBase} whitespace-nowrap py-2`;
 
 const mobilePrimaryActionClass = `${primaryActionBase} mt-2 w-full py-3`;
 
@@ -55,9 +55,9 @@ export default function Header() {
   return (
     <nav
       aria-label="Primary"
-      className="sticky top-0 z-50 w-full border-b border-gray-100 bg-white"
+      className="sticky top-0 z-50 w-full border-b border-[#dee1e6] bg-white/95 backdrop-blur-sm"
     >
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-6 md:px-10">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-6 lg:px-8">
         <Link
           href="/"
           aria-label="InsightFlow Home"
@@ -77,7 +77,7 @@ export default function Header() {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-1 lg:flex">
+        <div className="hidden items-center gap-8 lg:flex">
           {navLinks.map((link) => (
             <Link
               key={link.href}
@@ -129,7 +129,7 @@ export default function Header() {
             aria-label={
               menuOpen ? "Close navigation menu" : "Open navigation menu"
             }
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#064e3b] transition-colors duration-200 hover:bg-[#ecfdf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 lg:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#dee1e6] text-[#3c4043] transition-[background-color,color,box-shadow] duration-200 hover:bg-[#f8faf9] hover:text-[#202124] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 lg:hidden"
           >
             {menuOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />
@@ -143,9 +143,9 @@ export default function Header() {
       {menuOpen && (
         <div
           id="mobile-nav"
-          className="max-h-[calc(100dvh-5rem)] overflow-y-auto border-t border-gray-100 bg-white lg:hidden"
+          className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-[#dee1e6] bg-white lg:hidden"
         >
-          <div className="mx-auto flex max-w-7xl flex-col gap-1 px-6 py-4">
+          <div className="mx-auto flex max-w-6xl flex-col gap-1 px-6 py-4">
             {navLinks.map((link) => (
               <Link
                 key={link.href}

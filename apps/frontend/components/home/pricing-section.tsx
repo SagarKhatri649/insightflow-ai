@@ -44,95 +44,93 @@ export default function PricingSection() {
     <section
       id="pricing"
       aria-labelledby="pricing-heading"
-      className="scroll-mt-24 bg-white py-20 md:py-24"
+      className="scroll-mt-20 border-b border-[#f1f3f5] bg-white py-16 md:py-24"
     >
-      <div className="mx-auto max-w-7xl px-6 md:px-10">
-        <div className="mx-auto max-w-2xl text-center">
+      <div className="mx-auto max-w-6xl px-6 lg:px-8">
+        <div className="mx-auto mb-12 max-w-2xl text-center">
           <h2
             id="pricing-heading"
-            className="text-2xl font-extrabold leading-snug tracking-tight text-[#202124] md:text-3xl lg:text-4xl"
+            className="mb-3 text-balance text-2xl font-bold tracking-tight text-[#202124] md:text-3xl lg:text-[32px]"
           >
             Simple, transparent pricing
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-[#3c4043] md:text-lg">
+          <p className="text-pretty text-base leading-relaxed text-[#3c4043]">
             Start free and turn your videos into transcripts, summaries, and
             answers. Paid plans are coming soon.
           </p>
         </div>
 
-        <div className="mx-auto mt-12 grid max-w-4xl grid-cols-1 gap-6 md:mt-14 md:grid-cols-2">
+        <div className="mx-auto grid max-w-4xl grid-cols-1 items-stretch gap-6 md:grid-cols-2 lg:gap-8">
           {plans.map((plan) => (
             <div
               key={plan.name}
-              className={`flex h-full flex-col rounded-xl border bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-8 ${
-                plan.highlighted ? "border-[#064e3b]" : "border-[#dee1e6]"
+              className={`flex h-full flex-col justify-between rounded-xl bg-white p-7 transition-[border-color,box-shadow] duration-200 md:p-8 ${
+                plan.highlighted
+                  ? "border border-[#064e3b]/40 shadow-sm ring-1 ring-[#064e3b]/15 hover:border-[#064e3b]/60 hover:shadow-md"
+                  : "border border-[#dee1e6] hover:shadow-md"
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-heading text-lg font-bold text-[#064e3b]">
-                  {plan.name}
-                </h3>
-                {plan.badge && (
-                  <span className="inline-flex items-center rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-2.5 py-0.5 text-xs font-semibold text-[#064e3b]">
-                    {plan.badge}
+              <div>
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <h3 className="font-heading text-lg font-semibold text-[#202124]">
+                    {plan.name}
+                  </h3>
+                  {plan.badge && (
+                    <span className="whitespace-nowrap rounded-md border border-[#a7f3d0] bg-[#ecfdf5] px-2.5 py-0.5 text-xs font-medium text-[#064e3b]">
+                      {plan.badge}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mb-2 flex items-baseline gap-1.5">
+                  <span className="font-heading text-4xl font-bold tabular-nums text-[#202124]">
+                    {plan.price}
                   </span>
-                )}
+                  <span className="text-sm text-[#5f6368]">/month</span>
+                </div>
+                <p className="mb-6 text-sm text-[#3c4043]">
+                  {plan.description}
+                </p>
+
+                <div className="mb-8 border-t border-[#dee1e6] pt-6">
+                  <ul className="space-y-3 text-sm text-[#3c4043]">
+                    {plan.features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2.5">
+                        <Check
+                          aria-hidden="true"
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[#10b981]"
+                        />
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
 
-              <p className="mt-4 flex items-baseline gap-1">
-                <span className="font-heading text-4xl font-bold tracking-tight text-[#202124]">
-                  {plan.price}
-                </span>
-                <span className="text-sm font-medium text-[#5f6368]">
-                  /month
-                </span>
-              </p>
-
-              <p className="mt-2 text-sm leading-6 text-[#5f6368]">
-                {plan.description}
-              </p>
-
-              <ul className="mt-6 flex-1 space-y-3 border-t border-[#dee1e6] pt-6">
-                {plan.features.map((feature) => (
-                  <li
-                    key={feature}
-                    className="flex items-start gap-2.5 text-sm leading-6 text-[#3c4043]"
-                  >
-                    <Check
-                      aria-hidden="true"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[#10b981]"
-                    />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-8">
-                {plan.highlighted ? (
-                  <button
-                    type="button"
-                    disabled
-                    aria-describedby="pricing-availability"
-                    className="inline-flex h-11 w-full cursor-not-allowed items-center justify-center rounded-lg border border-[#dee1e6] bg-[#f8faf9] px-5 font-heading text-sm font-semibold text-[#979797]"
-                  >
-                    Coming soon
-                  </button>
-                ) : (
-                  <Link
-                    href="/sign-up"
-                    className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[#064e3b] px-5 font-heading text-sm font-bold text-white shadow-sm transition-colors duration-200 hover:bg-[#04382b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
-                  >
-                    Get started
-                  </Link>
-                )}
-              </div>
+              {plan.highlighted ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-describedby="pricing-availability"
+                  className="inline-flex w-full cursor-not-allowed items-center justify-center whitespace-nowrap rounded-lg border border-[#dee1e6] bg-[#f8faf9] px-5 py-3 font-heading text-sm font-medium text-[#979797]"
+                >
+                  Coming soon
+                </button>
+              ) : (
+                <Link
+                  href="/sign-up"
+                  className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-lg bg-[#064e3b] px-5 py-3 font-heading text-sm font-medium text-white shadow-sm transition-[background-color,box-shadow,transform] duration-200 hover:bg-[#075a44] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0"
+                >
+                  Get started
+                </Link>
+              )}
             </div>
           ))}
         </div>
 
         <p
           id="pricing-availability"
-          className="mx-auto mt-8 max-w-2xl text-center text-xs leading-5 text-[#5f6368]"
+          className="mx-auto mt-6 max-w-2xl text-center text-xs leading-5 text-[#5f6368]"
         >
           Paid plans are not available yet. Billing and subscriptions are not
           implemented.

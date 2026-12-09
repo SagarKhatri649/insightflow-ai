@@ -80,35 +80,35 @@ export default function FaqSection() {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="scroll-mt-24 border-y border-gray-100 bg-[#f8faf9] py-20 md:py-24"
+      className="scroll-mt-20 bg-[#f8faf9] py-16 md:py-24"
     >
-      <div className="mx-auto max-w-7xl px-6 md:px-10">
-        <div className="mx-auto max-w-3xl">
+      <div className="mx-auto max-w-3xl px-6 lg:px-8">
+        <div className="mb-10 text-center md:mb-12">
           <h2
             id="faq-heading"
-            className="text-center text-2xl font-extrabold leading-snug tracking-tight text-[#202124] md:text-3xl lg:text-4xl"
+            className="text-2xl font-bold tracking-tight text-[#202124] md:text-3xl lg:text-[32px]"
           >
             Frequently asked questions
           </h2>
+        </div>
 
-          <div className="mt-10 divide-y divide-[#dee1e6] border-y border-[#dee1e6] md:mt-12">
-            {faqs.map(({ question, answer }) => (
-              <details key={question} className="group">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 py-5 text-left text-[#202124] transition-colors duration-200 hover:text-[#064e3b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f8faf9] [&::-webkit-details-marker]:hidden">
-                  <h3 className="font-heading text-base font-bold sm:text-lg">
-                    {question}
-                  </h3>
-                  <Plus
-                    aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-[#064e3b] transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
-                  />
-                </summary>
-                <div className="pb-5 pr-9 text-sm leading-7 text-[#3c4043] sm:text-base">
-                  {answer}
-                </div>
-              </details>
-            ))}
-          </div>
+        <div className="divide-y divide-[#dee1e6] border-y border-[#dee1e6]">
+          {faqs.map(({ question, answer }) => (
+            <details key={question} className="group py-5">
+              <summary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-between gap-4 rounded-sm text-left text-[#202124] transition-colors duration-200 hover:text-[#064e3b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f8faf9] [&::-webkit-details-marker]:hidden">
+                <h3 className="font-heading text-base font-medium group-hover:text-[#064e3b] md:text-lg">
+                  {question}
+                </h3>
+                <Plus
+                  aria-hidden="true"
+                  className="h-5 w-5 shrink-0 text-[#5f6368] transition-transform duration-200 group-hover:text-[#064e3b] group-open:rotate-45 motion-reduce:transition-none"
+                />
+              </summary>
+              <div className="pt-3 pr-8 text-sm leading-relaxed text-[#3c4043] md:text-base">
+                {answer}
+              </div>
+            </details>
+          ))}
         </div>
       </div>
     </section>
