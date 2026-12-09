@@ -12,6 +12,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import VideoThumbnail from "@/components/videos/video-thumbnail";
 import getDbConnection from "@/lib/db";
 
 type WorkspaceItem = {
@@ -24,6 +25,8 @@ type WorkspaceItem = {
   post_id: string | null;
   transcript: string | null;
   created_at: Date | string;
+  file_url: string | null;
+  youtube_video_id: string | null;
 };
 
 const statusLabels: Record<string, string> = {
@@ -117,7 +120,7 @@ export default async function VideoLibraryPage(props: {
   try {
     const sql = await getDbConnection();
     workspaceItems = (await sql`
-      SELECT id, file_name, file_type, file_size, status, error_message, post_id, transcript, created_at
+      SELECT id, file_name, file_type, file_size, status, error_message, post_id, transcript, created_at, file_url, youtube_video_id
       FROM workspace_items
       WHERE user_id = ${user.id}
       ORDER BY created_at DESC
@@ -372,6 +375,28 @@ export default async function VideoLibraryPage(props: {
                 const metaParts = [uploadDate, fileType, fileSize].filter(
                   Boolean,
                 );
+                const isYouTubeItem =
+                  item.file_type === "video/youtube" ||
+                  Boolean(item.youtube_video_id);
+
+                const statusTile = (
+                  <div
+                    aria-hidden="true"
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${getStatusTileClasses(
+                      item.status,
+                    )}`}
+                  >
+                    {isCompleted ? (
+                      <Play className="ml-0.5 h-4 w-4 fill-[#064e3b] text-[#064e3b]" />
+                    ) : isProcessing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : isFailed ? (
+                      <AlertTriangle className="h-4 w-4" />
+                    ) : (
+                      <Clock3 className="h-4 w-4" />
+                    )}
+                  </div>
+                );
 
                 return (
                   <li
@@ -380,22 +405,17 @@ export default async function VideoLibraryPage(props: {
                   >
                     {/* Status Icon, Title, Metadata, and Error Description */}
                     <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                      <div
-                        aria-hidden="true"
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${getStatusTileClasses(
-                          item.status,
-                        )}`}
-                      >
-                        {isCompleted ? (
-                          <Play className="ml-0.5 h-4 w-4 fill-[#064e3b] text-[#064e3b]" />
-                        ) : isProcessing ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : isFailed ? (
-                          <AlertTriangle className="h-4 w-4" />
-                        ) : (
-                          <Clock3 className="h-4 w-4" />
-                        )}
-                      </div>
+                      {isYouTubeItem ? (
+                        <VideoThumbnail
+                          youtubeVideoId={item.youtube_video_id}
+                          fileUrl={item.file_url}
+                          alt=""
+                          className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                          fallback={statusTile}
+                        />
+                      ) : (
+                        statusTile
+                      )}
 
                       <div className="min-w-0 flex-1">
                         <span

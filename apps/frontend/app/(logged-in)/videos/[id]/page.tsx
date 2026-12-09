@@ -1,5 +1,5 @@
 import { currentUser } from "@clerk/nextjs/server";
-import { ArrowLeft, Clock3 } from "lucide-react";
+import { ArrowLeft, Clock3, Play } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import TranscriptPanel from "@/components/videos/transcript-panel";
 import SummarySection from "@/components/videos/summary-section";
 import ChatPanel from "@/components/videos/chat-panel";
 import DownloadPdfButton from "@/components/videos/download-pdf-button";
+import VideoThumbnail from "@/components/videos/video-thumbnail";
 import getDbConnection from "@/lib/db";
 
 type WorkspaceItem = {
@@ -20,6 +21,8 @@ type WorkspaceItem = {
   summary: string | null;
   error_message: string | null;
   created_at: Date | string;
+  file_url: string | null;
+  youtube_video_id: string | null;
 };
 
 const uuidPattern =
@@ -170,7 +173,7 @@ export default async function VideoWorkspacePage({
     const sql = await getDbConnection();
     const [workspaceItem] = await sql`
       SELECT id, file_name, file_type, file_size, status, transcript,
-             summary, error_message, created_at
+             summary, error_message, created_at, file_url, youtube_video_id
       FROM public.workspace_items
       WHERE id = ${id}
         AND user_id = ${user.id}
@@ -222,6 +225,8 @@ export default async function VideoWorkspacePage({
   const fileType = formatFileType(item.file_type, item.file_name);
   const uploadDate = new Date(item.created_at).toLocaleDateString();
   const metadataParts = [uploadDate, fileType, fileSize].filter(Boolean);
+  const isYouTubeItem =
+    item.file_type === "video/youtube" || Boolean(item.youtube_video_id);
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
@@ -239,6 +244,24 @@ export default async function VideoWorkspacePage({
 
       {/* Header Section */}
       <header className="mb-7">
+        {isYouTubeItem && (
+          <div className="mb-4 w-full max-w-md overflow-hidden rounded-xl border border-[#dee1e6] bg-[#f8faf9] shadow-sm sm:max-w-lg">
+            <VideoThumbnail
+              youtubeVideoId={item.youtube_video_id}
+              fileUrl={item.file_url}
+              alt=""
+              className="aspect-video w-full object-cover"
+              fallback={
+                <div
+                  aria-hidden="true"
+                  className="flex aspect-video w-full items-center justify-center bg-[#f8faf9] text-[#064e3b]"
+                >
+                  <Play className="h-8 w-8 fill-[#064e3b]/20" />
+                </div>
+              }
+            />
+          </div>
+        )}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 lg:flex-1">
             <h1

@@ -15,7 +15,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import UploadForm from "@/components/upload/upload-form";
 import YouTubeUrlForm from "@/components/upload/youtube-url-form";
+import VideoThumbnail from "@/components/videos/video-thumbnail";
 import getDbConnection from "@/lib/db";
+import { parseYouTubeUrl } from "@/lib/youtube";
 
 type WorkspaceItem = {
   id: string;
@@ -24,6 +26,8 @@ type WorkspaceItem = {
   post_id: string | null;
   transcript: string | null;
   created_at: Date | string;
+  file_url: string | null;
+  youtube_video_id: string | null;
 };
 
 const statusLabels: Record<string, string> = {
@@ -89,7 +93,7 @@ export default async function DashboardPage() {
   try {
     const sql = await getDbConnection();
     workspaceItems = (await sql`
-      SELECT id, file_name, status, post_id, transcript, created_at
+      SELECT id, file_name, status, post_id, transcript, created_at, file_url, youtube_video_id
       FROM workspace_items
       WHERE user_id = ${user.id}
       ORDER BY created_at DESC
@@ -302,6 +306,24 @@ export default async function DashboardPage() {
                   item.status === "completed" || item.status === "transcribed";
                 const isProcessing =
                   item.status === "processing" || item.status === "uploaded";
+                const isYouTubeItem =
+                  Boolean(item.youtube_video_id) ||
+                  Boolean(parseYouTubeUrl(item.file_url ?? "")?.videoId);
+
+                const statusTile = (
+                  <div
+                    aria-hidden="true"
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${getStatusTileClasses(item.status)}`}
+                  >
+                    {isCompleted ? (
+                      <Play className="ml-0.5 h-4 w-4 fill-[#064e3b] text-[#064e3b]" />
+                    ) : isProcessing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <StatusIcon className="h-4 w-4" />
+                    )}
+                  </div>
+                );
 
                 return (
                   <li
@@ -310,18 +332,17 @@ export default async function DashboardPage() {
                   >
                     {/* Video Name with status icon tile */}
                     <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                      <div
-                        aria-hidden="true"
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${getStatusTileClasses(item.status)}`}
-                      >
-                        {isCompleted ? (
-                          <Play className="ml-0.5 h-4 w-4 fill-[#064e3b] text-[#064e3b]" />
-                        ) : isProcessing ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <StatusIcon className="h-4 w-4" />
-                        )}
-                      </div>
+                      {isYouTubeItem ? (
+                        <VideoThumbnail
+                          youtubeVideoId={item.youtube_video_id}
+                          fileUrl={item.file_url}
+                          alt=""
+                          className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                          fallback={statusTile}
+                        />
+                      ) : (
+                        statusTile
+                      )}
                       <span
                         className="truncate text-sm font-semibold text-[#202124]"
                         title={item.file_name}
