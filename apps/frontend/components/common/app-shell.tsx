@@ -176,7 +176,7 @@ export default function AppShell({
         </div>
 
         <nav
-          className="min-h-0 flex-1 space-y-1 overflow-y-auto p-4"
+          className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-4"
           aria-label="Application navigation"
         >
           {navigation.map(({ href, label, icon: Icon }) => {
@@ -193,6 +193,7 @@ export default function AppShell({
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2",
+                  href === "/settings" && "mt-auto",
                   isActive
                     ? "bg-[#ecfdf5] text-[#064e3b]"
                     : "text-[#5f6368] hover:bg-[#f1f3f5] hover:text-[#064e3b]",

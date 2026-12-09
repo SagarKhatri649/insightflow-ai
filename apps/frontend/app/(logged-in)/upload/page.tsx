@@ -3,23 +3,32 @@ import YouTubeUrlForm from "@/components/upload/youtube-url-form";
 
 export default function UploadPage() {
   return (
-    <>
-      <section id="upload-hero" className="w-full bg-white">
-        <UploadForm />
-      </section>
+    <section id="upload-hero" className="w-full bg-white">
+      <UploadForm
+        cardHeader={
+          <>
+            <section
+              id="upload-youtube"
+              aria-label="Import from YouTube"
+              className="w-full"
+            >
+              <YouTubeUrlForm variant="bare" />
+            </section>
 
-      <section
-        id="upload-youtube"
-        aria-label="Import from YouTube"
-        className="w-full bg-white px-4 pb-10 sm:px-6 md:pb-14"
-      >
-        <div className="mx-auto w-full max-w-4xl border-t border-[#dee1e6] pt-8">
-          <p className="mb-3 font-heading text-xs font-bold tracking-wider text-[#064e3b] uppercase">
-            Or import from YouTube
-          </p>
-          <YouTubeUrlForm />
-        </div>
-      </section>
-    </>
+            <div
+              role="separator"
+              aria-label="or"
+              className="relative my-6 flex items-center justify-center"
+            >
+              <div className="w-full border-t border-[#dee1e6]" />
+              <span className="bg-white px-3 text-xs font-medium text-[#5f6368]">
+                or
+              </span>
+              <div className="w-full border-t border-[#dee1e6]" />
+            </div>
+          </>
+        }
+      />
+    </section>
   );
 }
