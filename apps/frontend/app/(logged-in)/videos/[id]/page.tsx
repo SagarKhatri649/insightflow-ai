@@ -9,7 +9,13 @@ import SummarySection from "@/components/videos/summary-section";
 import ChatPanel from "@/components/videos/chat-panel";
 import DownloadPdfButton from "@/components/videos/download-pdf-button";
 import VideoThumbnail from "@/components/videos/video-thumbnail";
+import TimestampsSection from "@/components/videos/timestamps-section";
 import getDbConnection from "@/lib/db";
+import {
+  parseStoredTranscriptCues,
+  parseVerifiedTimestampTopics,
+  type TimestampTopic,
+} from "@/lib/timestamps";
 
 type WorkspaceItem = {
   id: string;
@@ -23,6 +29,8 @@ type WorkspaceItem = {
   created_at: Date | string;
   file_url: string | null;
   youtube_video_id: string | null;
+  youtube_transcript_cues: unknown;
+  youtube_timestamps: unknown;
 };
 
 const uuidPattern =
@@ -173,7 +181,8 @@ export default async function VideoWorkspacePage({
     const sql = await getDbConnection();
     const [workspaceItem] = await sql`
       SELECT id, file_name, file_type, file_size, status, transcript,
-             summary, error_message, created_at, file_url, youtube_video_id
+             summary, error_message, created_at, file_url, youtube_video_id,
+             youtube_transcript_cues, youtube_timestamps
       FROM public.workspace_items
       WHERE id = ${id}
         AND user_id = ${user.id}
@@ -227,6 +236,16 @@ export default async function VideoWorkspacePage({
   const metadataParts = [uploadDate, fileType, fileSize].filter(Boolean);
   const isYouTubeItem =
     item.file_type === "video/youtube" || Boolean(item.youtube_video_id);
+
+  // JSONB is untrusted: parse stored cues, then keep only topics whose index and
+  // start offset both match a real cue. Timestamps stay unavailable unless at
+  // least two verified topics survive.
+  const timestampTopics: TimestampTopic[] = isYouTubeItem
+    ? parseVerifiedTimestampTopics(
+        item.youtube_timestamps,
+        parseStoredTranscriptCues(item.youtube_transcript_cues),
+      )
+    : [];
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
@@ -294,6 +313,13 @@ export default async function VideoWorkspacePage({
               />
             </div>
           </header>
+
+          {isYouTubeItem && timestampTopics.length > 0 && (
+            <TimestampsSection
+              topics={timestampTopics}
+              youtubeVideoId={item.youtube_video_id}
+            />
+          )}
 
           <StatusMessage item={item} />
         </div>
