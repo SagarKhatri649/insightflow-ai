@@ -15,6 +15,11 @@ import {
   type TimestampTopic,
   type TranscriptCue,
 } from "@/lib/timestamps";
+import {
+  buildSupadataLogFields,
+  readLimitKind,
+} from "@/lib/supadata-diagnostics";
+import { createRequestSpacer } from "@/lib/supadata-rate-limit";
 
 const SUPADATA_TRANSCRIPT_ENDPOINT = "https://api.supadata.ai/v1/transcript";
 const SUPADATA_TRANSCRIPT_MODE = "auto";
@@ -28,6 +33,9 @@ const SUPADATA_POLL_TIMEOUT_MS = 10_000;
 const SUPADATA_TOTAL_BUDGET_MS = 240_000;
 const SUPADATA_POLL_INTERVAL_MS = 1_000;
 const SUPADATA_MAX_POLLS = 240;
+// Supadata's Free plan allows one request per second; request starts are kept
+// at least this far apart across all Supadata calls in this process.
+const SUPADATA_MIN_REQUEST_INTERVAL_MS = 1_000;
 const OEMBED_TIMEOUT_MS = 5_000;
 const MAX_TRANSCRIPT_CHARS = 1_000_000;
 const MAX_FILE_NAME_CHARS = 200;
@@ -188,11 +196,13 @@ function validateTranscriptContent(content: unknown): string {
 function readProviderError(data: unknown): {
   code: string | null;
   details: string | null;
+  upgradeUrl: string | null;
 } {
   if (typeof data !== "object" || data === null) {
-    return { code: null, details: null };
+    return { code: null, details: null, upgradeUrl: null };
   }
 
+  const upgradeUrl = readProviderUpgradeUrl(data);
   const error = (data as { error?: unknown }).error;
   const details = (data as { details?: unknown }).details;
 
@@ -200,6 +210,7 @@ function readProviderError(data: unknown): {
     return {
       code: error,
       details: typeof details === "string" ? details : null,
+      upgradeUrl,
     };
   }
 
@@ -216,10 +227,31 @@ function readProviderError(data: unknown): {
           : typeof details === "string"
             ? details
             : null,
+      upgradeUrl,
     };
   }
 
-  return { code: null, details: typeof details === "string" ? details : null };
+  return {
+    code: null,
+    details: typeof details === "string" ? details : null,
+    upgradeUrl,
+  };
+}
+
+/**
+ * Present only on documented quota exhaustion, never on a rate limit. Kept
+ * solely as a boolean signal: the value itself is never logged.
+ */
+function readProviderUpgradeUrl(data: unknown): string | null {
+  if (typeof data !== "object" || data === null) {
+    return null;
+  }
+
+  const upgradeUrl = (data as { upgradeUrl?: unknown }).upgradeUrl;
+
+  return typeof upgradeUrl === "string" && upgradeUrl.trim()
+    ? upgradeUrl.trim()
+    : null;
 }
 
 function codeForStatus(status: number): string | null {
@@ -246,6 +278,7 @@ function codeForStatus(status: number): string | null {
 function providerFailureFromCode(
   code: string | null,
   details: string | null,
+  upgradeUrl: string | null = null,
 ): ProviderFailure {
   switch (code) {
     case "invalid-request":
@@ -279,14 +312,22 @@ function providerFailureFromCode(
           "That YouTube video could not be found. Check the link and try again.",
       };
     case "limit-exceeded": {
-      const limitReached =
-        typeof details === "string" && /usage|quota/i.test(details);
+      // A 429 alone never means quota exhaustion: only a documented `details`
+      // value or the quota-only `upgradeUrl` can distinguish the two. Anything
+      // unrecognised keeps the existing rate-limit message and code.
+      const limitKind = readLimitKind({ details, upgradeUrl });
 
       return {
-        code,
-        message: limitReached
-          ? "YouTube import has reached its current limit. Please try again later."
-          : "Too many imports right now. Please wait a moment and try again.",
+        code:
+          limitKind === "quota"
+            ? "quota-exceeded"
+            : limitKind === "rate-limit"
+              ? "rate-limited"
+              : "limit-exceeded",
+        message:
+          limitKind === "quota"
+            ? "YouTube import has reached its current limit. Please try again later."
+            : "Too many imports right now. Please wait a moment and try again.",
       };
     }
     case "transcript-unavailable":
@@ -312,11 +353,16 @@ function providerFailureFromCode(
 
 function providerFailureFromStatus(
   status: number,
-  error: { code: string | null; details: string | null },
+  error: {
+    code: string | null;
+    details: string | null;
+    upgradeUrl: string | null;
+  },
 ): ProviderFailure {
   return providerFailureFromCode(
     error.code ?? codeForStatus(status),
     error.details,
+    error.upgradeUrl,
   );
 }
 
@@ -404,12 +450,29 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * One spacer for every Supadata request. The primary transcript, the optional
+ * timestamp cues and all job polling funnel through `supadataFetch`, so this
+ * shared instance keeps their request starts at least one second apart.
+ */
+const supadataSpacer = createRequestSpacer({
+  minIntervalMs: SUPADATA_MIN_REQUEST_INTERVAL_MS,
+  now: () => Date.now(),
+  sleep,
+});
+
 async function supadataFetch(
   endpoint: URL,
   apiKey: string,
   deadline: number,
   preferredTimeoutMs: number,
 ): Promise<Response> {
+  const reserved = await supadataSpacer.reserve(deadline);
+
+  if (!reserved) {
+    throw new TranscriptRequestError(timeoutMessage(), "timeout");
+  }
+
   const remaining = deadline - Date.now();
 
   if (remaining <= 0) {
@@ -499,6 +562,7 @@ async function pollTranscriptJob(
       const failure = providerFailureFromCode(
         error.code ?? "job-failed",
         error.details,
+        error.upgradeUrl,
       );
       throw new TranscriptRequestError(failure.message, failure.code);
     }
@@ -530,6 +594,7 @@ async function fetchSupadataTranscript(
   endpoint.searchParams.set("lang", SUPADATA_TRANSCRIPT_LANG);
 
   console.info("[youtube-import] supadata:request", {
+    kind: "transcript",
     mode: SUPADATA_TRANSCRIPT_MODE,
     lang: SUPADATA_TRANSCRIPT_LANG,
   });
@@ -542,9 +607,17 @@ async function fetchSupadataTranscript(
     SUPADATA_INITIAL_TIMEOUT_MS,
   );
   const data = await readJson(response);
+  const providerError = readProviderError(data);
 
   console.info("[youtube-import] supadata:response", {
-    status: response.status,
+    ...buildSupadataLogFields({
+      kind: "transcript",
+      status: response.status,
+      errorCode: providerError.code,
+      details: providerError.details,
+      upgradeUrl: providerError.upgradeUrl,
+      headers: response.headers,
+    }),
     durationMs: Date.now() - supadataStartedAt,
     billableRequests: readBillableRequests(response),
     lang: readTranscriptLang(data),
@@ -577,10 +650,7 @@ async function fetchSupadataTranscript(
     return { ...job, source: "job" };
   }
 
-  const failure = providerFailureFromStatus(
-    response.status,
-    readProviderError(data),
-  );
+  const failure = providerFailureFromStatus(response.status, providerError);
   throw new TranscriptRequestError(failure.message, failure.code);
 }
 
@@ -646,6 +716,7 @@ async function pollTranscriptCuesJob(
       const failure = providerFailureFromCode(
         error.code ?? "job-failed",
         error.details,
+        error.upgradeUrl,
       );
       throw new TranscriptRequestError(failure.message, failure.code);
     }
@@ -678,6 +749,14 @@ async function fetchSupadataTranscriptCues(
   endpoint.searchParams.set("mode", SUPADATA_TRANSCRIPT_MODE);
   endpoint.searchParams.set("lang", SUPADATA_TRANSCRIPT_LANG);
 
+  console.info("[youtube-import] supadata:cues:request", {
+    kind: "cues",
+    text: false,
+    mode: SUPADATA_TRANSCRIPT_MODE,
+    lang: SUPADATA_TRANSCRIPT_LANG,
+  });
+
+  const cuesStartedAt = Date.now();
   const response = await supadataFetch(
     endpoint,
     apiKey,
@@ -685,6 +764,20 @@ async function fetchSupadataTranscriptCues(
     Math.min(SUPADATA_INITIAL_TIMEOUT_MS, SUPADATA_CUES_DEADLINE_MS),
   );
   const data = await readJson(response);
+  const providerError = readProviderError(data);
+
+  console.info("[youtube-import] supadata:cues:response", {
+    ...buildSupadataLogFields({
+      kind: "cues",
+      status: response.status,
+      errorCode: providerError.code,
+      details: providerError.details,
+      upgradeUrl: providerError.upgradeUrl,
+      headers: response.headers,
+    }),
+    durationMs: Date.now() - cuesStartedAt,
+    billableRequests: readBillableRequests(response),
+  });
 
   if (response.status === 200) {
     return parseTranscriptCues(readContent(data));
@@ -703,10 +796,7 @@ async function fetchSupadataTranscriptCues(
     return pollTranscriptCuesJob(jobId, apiKey, deadline);
   }
 
-  const failure = providerFailureFromStatus(
-    response.status,
-    readProviderError(data),
-  );
+  const failure = providerFailureFromStatus(response.status, providerError);
   throw new TranscriptRequestError(failure.message, failure.code);
 }
 
