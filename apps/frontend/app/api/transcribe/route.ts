@@ -40,8 +40,7 @@ export async function POST(request: NextRequest) {
     );
 
     if (!groqResponse.ok) {
-      const errorText = await groqResponse.text();
-      console.error("Groq transcription error:", errorText);
+      console.error("Groq transcription error:", groqResponse.status);
       return NextResponse.json(
         { success: false, message: "Groq transcription failed" },
         { status: 502 },
@@ -56,14 +55,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    console.log("Full transcription:", transcription.text);
-
     return NextResponse.json({
       success: true,
       data: { transcriptions: { text: transcription.text }, userId: user.id },
     });
   } catch (error) {
-    console.error("/api/transcribe error:", error);
+    console.error(
+      "/api/transcribe error:",
+      error instanceof Error ? error.name : "unknown",
+    );
     return NextResponse.json(
       { success: false, message: "Transcription service unavailable" },
       { status: 500 },
