@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import AnalysisTabs from "@/components/videos/analysis-tabs";
 import TranscriptPanel from "@/components/videos/transcript-panel";
 import SummarySection from "@/components/videos/summary-section";
 import ChatPanel from "@/components/videos/chat-panel";
@@ -71,47 +72,40 @@ function formatFileType(fileType: string | null | undefined, fileName: string) {
 
 function getStatusClasses(status: string) {
   if (status === "completed" || status === "transcribed") {
-    return "border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]";
+    return "border-transparent bg-accent-subtle text-on-accent-subtle";
   }
 
   if (status === "failed") {
-    return "border-red-200 bg-red-50 text-red-700";
+    return "border-transparent bg-error-container text-on-error-container";
   }
 
   if (status === "processing" || status === "uploaded") {
-    return "border-[#dee1e6] bg-white text-[#5f6368]";
+    return "border-transparent bg-warning-container text-on-warning-container";
   }
 
-  return "border-[#dee1e6] bg-[#f1f3f5] text-[#5f6368]";
+  return "border-border bg-surface-2 text-text-secondary";
 }
 
 function StatusMessage({ item }: { item: WorkspaceItem }) {
   if (item.transcript?.trim()) {
-    return (
-      <TranscriptPanel transcript={item.transcript} fileName={item.file_name} />
-    );
+    return null;
   }
 
   if (item.status === "failed") {
     return (
       <div
         role="alert"
-        className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 shadow-sm"
+        className="rounded-card border border-border bg-error-container p-gutter-lg text-body-md text-on-error-container shadow-e1"
       >
-        <h2 className="mb-1 font-heading text-base font-bold sm:text-lg">
+        <h2 className="mb-gutter-xs font-heading text-title-md font-semibold text-on-error-container">
           Transcription Failed
         </h2>
         <p>
           {item.error_message ||
             "Processing failed. Please try again by uploading the file."}
         </p>
-        <div className="mt-4">
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className="h-9 rounded-lg border-red-300 bg-white px-3.5 font-heading text-xs font-semibold text-red-700 shadow-2xs hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
-          >
+        <div className="mt-gutter-md">
+          <Button asChild size="sm" variant="outline">
             <Link href="/upload">Upload again</Link>
           </Button>
         </div>
@@ -122,15 +116,15 @@ function StatusMessage({ item }: { item: WorkspaceItem }) {
   return (
     <div
       role="status"
-      className="rounded-2xl border border-dashed border-[#dee1e6] bg-white p-8 text-center shadow-sm sm:p-12"
+      className="rounded-card border border-border bg-surface-1 p-gutter-xl text-center shadow-e1 sm:p-gutter-2xl"
     >
-      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ecfdf5] text-[#064e3b]">
-        <Clock3 aria-hidden="true" className="h-6 w-6 text-[#10b981]" />
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-accent">
+        <Clock3 aria-hidden="true" className="h-6 w-6 text-accent" />
       </div>
-      <h2 className="mt-4 font-heading text-base font-bold text-[#064e3b]">
+      <h2 className="mt-gutter-md font-heading text-title-md font-semibold text-text">
         Transcript in progress
       </h2>
-      <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-[#5f6368]">
+      <p className="mx-auto mt-gutter-xs max-w-sm text-body-md text-text-secondary">
         This video is currently{" "}
         {statusLabels[item.status]?.toLowerCase() ?? "being processed"}. Check
         back once transcription is complete.
@@ -153,20 +147,16 @@ export default async function VideoWorkspacePage({
 
   if (!uuidPattern.test(id)) {
     return (
-      <div className="mx-auto w-full max-w-4xl px-4 py-12 text-center sm:px-6">
-        <div className="rounded-xl border border-dashed border-[#dee1e6] bg-white p-8 shadow-sm sm:p-12">
-          <p className="text-sm font-semibold text-[#202124]">
+      <div className="mx-auto w-full max-w-4xl px-page-margin py-gutter-xl text-center">
+        <div className="rounded-card border border-border bg-surface-1 p-gutter-xl shadow-e1 sm:p-gutter-2xl">
+          <p className="font-heading text-title-md font-semibold text-text">
             Video not found
           </p>
-          <p className="mt-1 text-sm text-[#5f6368]">
+          <p className="mt-gutter-xs text-body-md text-text-secondary">
             The requested video workspace does not exist or you do not have
             permission to view it.
           </p>
-          <Button
-            asChild
-            size="sm"
-            className="mt-4 h-9 rounded-lg bg-[#064e3b] px-4 font-heading text-xs font-semibold text-white shadow-sm hover:bg-[#04382b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
-          >
+          <Button asChild size="sm" className="mt-gutter-md">
             <Link href="/posts">Back to video library</Link>
           </Button>
         </div>
@@ -195,10 +185,10 @@ export default async function VideoWorkspacePage({
 
   if (databaseError) {
     return (
-      <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
+      <div className="mx-auto w-full max-w-4xl px-page-margin py-gutter-xl">
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700 shadow-sm"
+          className="rounded-card border border-border bg-error-container p-gutter-lg text-body-md text-on-error-container shadow-e1"
         >
           This video workspace is temporarily unavailable. Please try again
           later.
@@ -209,20 +199,16 @@ export default async function VideoWorkspacePage({
 
   if (!item) {
     return (
-      <div className="mx-auto w-full max-w-4xl px-4 py-12 text-center sm:px-6">
-        <div className="rounded-xl border border-dashed border-[#dee1e6] bg-white p-8 shadow-sm sm:p-12">
-          <p className="text-sm font-semibold text-[#202124]">
+      <div className="mx-auto w-full max-w-4xl px-page-margin py-gutter-xl text-center">
+        <div className="rounded-card border border-border bg-surface-1 p-gutter-xl shadow-e1 sm:p-gutter-2xl">
+          <p className="font-heading text-title-md font-semibold text-text">
             Video not found
           </p>
-          <p className="mt-1 text-sm text-[#5f6368]">
+          <p className="mt-gutter-xs text-body-md text-text-secondary">
             The requested video workspace does not exist or you do not have
             permission to view it.
           </p>
-          <Button
-            asChild
-            size="sm"
-            className="mt-4 h-9 rounded-lg bg-[#064e3b] px-4 font-heading text-xs font-semibold text-white shadow-sm hover:bg-[#04382b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
-          >
+          <Button asChild size="sm" className="mt-gutter-md">
             <Link href="/posts">Back to video library</Link>
           </Button>
         </div>
@@ -248,11 +234,11 @@ export default async function VideoWorkspacePage({
     : [];
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+    <div className="mx-auto w-full max-w-7xl px-page-margin py-section">
       {/* Top Navigation */}
       <Link
         href="/posts"
-        className="group mb-4 inline-flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-[#064e3b] transition-colors hover:bg-[#ecfdf5] hover:text-[#04382b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+        className="group mb-gutter-md inline-flex min-h-touch-target items-center gap-gutter-sm rounded-control px-gutter-sm text-label-lg text-accent transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:min-h-9"
       >
         <ArrowLeft
           aria-hidden="true"
@@ -262,12 +248,38 @@ export default async function VideoWorkspacePage({
       </Link>
 
       {/* Main Workspace */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid grid-cols-1 items-start gap-gutter-lg lg:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]">
+        {/* Analysis Column: Summary and Transcript */}
+        <div className="flex min-w-0 flex-col gap-gutter-lg">
+          <AnalysisTabs
+            summary={
+              <SummarySection
+                workspaceItemId={item.id}
+                initialSummary={item.summary}
+                hasTranscript={Boolean(item.transcript?.trim())}
+              />
+            }
+            transcript={
+              item.transcript?.trim() ? (
+                <TranscriptPanel
+                  transcript={item.transcript}
+                  fileName={item.file_name}
+                />
+              ) : undefined
+            }
+          />
+          <StatusMessage item={item} />
+        </div>
+
+        {/* Supporting Column: Video Details, Timestamps, and Chat */}
+        <aside
+          aria-label="Video context and assistant"
+          className="flex min-w-0 flex-col gap-gutter-lg"
+        >
           {/* Video Details */}
-          <header className="rounded-2xl border border-[#dee1e6] bg-white p-4 shadow-sm">
+          <header className="rounded-card border border-border bg-surface-1 p-gutter-md shadow-e1">
             {isYouTubeItem && (
-              <div className="mb-3.5 w-full overflow-hidden rounded-xl bg-[#1f2937]">
+              <div className="mb-gutter-md w-full overflow-hidden rounded-card border border-border bg-surface-sunken">
                 <VideoThumbnail
                   youtubeVideoId={item.youtube_video_id}
                   fileUrl={item.file_url}
@@ -276,41 +288,47 @@ export default async function VideoWorkspacePage({
                   fallback={
                     <div
                       aria-hidden="true"
-                      className="flex aspect-video w-full items-center justify-center bg-[#1f2937] text-white"
+                      className="flex aspect-video w-full items-center justify-center bg-surface-sunken text-text-muted"
                     >
-                      <Play className="h-8 w-8 fill-white/25" />
+                      <Play className="h-8 w-8 fill-current opacity-40" />
                     </div>
                   }
                 />
               </div>
             )}
-            <div className="space-y-3">
-              <div className="flex items-start justify-between gap-3">
+            <div className="space-y-gutter-md">
+              <div className="flex items-center justify-between gap-gutter-sm">
                 <h1
                   title={item.file_name}
-                  className="min-w-0 break-words font-heading text-base leading-snug font-bold tracking-tight text-[#0f172a] sm:text-lg"
+                  className="min-w-0 truncate font-heading text-headline-md font-semibold text-text"
                 >
                   {item.file_name}
                 </h1>
                 <Badge
                   variant="outline"
-                  className={`w-fit shrink-0 text-xs font-semibold ${getStatusClasses(item.status)}`}
+                  className={`shrink-0 ${getStatusClasses(item.status)}`}
                 >
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-current"
+                  />
                   {statusLabels[item.status] ?? "Unknown status"}
                 </Badge>
               </div>
 
               {metadataParts.length > 0 && (
-                <p className="text-xs leading-5 text-[#5f6368]">
+                <p className="text-body-sm text-text-secondary">
                   {metadataParts.join(" • ")}
                 </p>
               )}
 
-              <DownloadPdfButton
-                workspaceItemId={item.id}
-                fileName={item.file_name}
-                hasSummary={Boolean(item.summary?.trim())}
-              />
+              <div className="border-t border-divider pt-gutter-md">
+                <DownloadPdfButton
+                  workspaceItemId={item.id}
+                  fileName={item.file_name}
+                  hasSummary={Boolean(item.summary?.trim())}
+                />
+              </div>
             </div>
           </header>
 
@@ -321,20 +339,11 @@ export default async function VideoWorkspacePage({
             />
           )}
 
-          <StatusMessage item={item} />
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4">
           <ChatPanel
             workspaceItemId={item.id}
             hasTranscript={Boolean(item.transcript?.trim())}
           />
-          <SummarySection
-            workspaceItemId={item.id}
-            initialSummary={item.summary}
-            hasTranscript={Boolean(item.transcript?.trim())}
-          />
-        </div>
+        </aside>
       </div>
     </div>
   );

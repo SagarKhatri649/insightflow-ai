@@ -4,51 +4,152 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme {
+@theme static {
   --font-sans:
     var(--font-inter), ui-sans-serif, system-ui, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-heading:
     var(--font-dm-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
 
-  --color-background: hsl(var(--background));
-  --color-foreground: hsl(var(--foreground));
+  /* InsightFlow 2.0 approved palette */
+  --color-canvas: #0E1511;
+  --color-surface-sunken: #09100C;
+  --color-surface-1: #161D19;
+  --color-surface-2: #1A211D;
+  --color-surface-3: #242C27;
+  --color-surface-4: #2F3632;
+  --color-surface-bright: #343B36;
 
-  --color-card: hsl(var(--card));
-  --color-card-foreground: hsl(var(--card-foreground));
+  --color-text: #DDE4DD;
+  --color-text-secondary: #BBCABF;
+  --color-text-muted: #86948A;
 
-  --color-popover: hsl(var(--popover));
-  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-accent: #4EDEA3;
+  --color-accent-solid: #10B981;
+  --color-accent-solid-hover: #4EDEA3;
+  --color-on-accent: #002B1B;
+  --color-accent-subtle: #21523C;
+  --color-on-accent-subtle: #C8FDDE;
+  --color-accent-muted: #9ED2B5;
 
-  --color-primary: hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-success: #4EDEA3;
+  --color-success-container: #21523C;
+  --color-on-success-container: #C8FDDE;
+  --color-warning: #FFC97A;
+  --color-warning-container: #4A3410;
+  --color-on-warning-container: #FFD9A3;
+  --color-error: #FFB4AB;
+  --color-error-container: #93000A;
+  --color-on-error-container: #FFDAD6;
 
-  --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  /* Decorative only; never an interactive control boundary */
+  --color-border: #3C4A42;
+  /* Interactive controls only where it meets 3:1 (canvas/sunken/surface-1..3) */
+  --color-border-strong: #6A7F72;
+  --color-divider: rgb(60 74 66 / 0.6);
+  --color-focus: #4EDEA3;
+  --color-selection-bg: #10B981;
+  --color-selection-text: #002B1B;
 
-  --color-muted: hsl(var(--muted));
-  --color-muted-foreground: hsl(var(--muted-foreground));
+  /* Legacy shadcn-style aliases mapped onto approved tokens */
+  --color-background: var(--color-canvas);
+  --color-foreground: var(--color-text);
+  --color-card: var(--color-surface-1);
+  --color-card-foreground: var(--color-text);
+  --color-popover: var(--color-surface-4);
+  --color-popover-foreground: var(--color-text);
+  --color-primary: var(--color-accent-solid);
+  --color-primary-foreground: var(--color-on-accent);
+  --color-secondary: var(--color-surface-3);
+  --color-secondary-foreground: var(--color-text);
+  --color-muted: var(--color-surface-2);
+  --color-muted-foreground: var(--color-text-muted);
+  --color-accent-foreground: var(--color-on-accent);
+  --color-destructive: var(--color-error-container);
+  --color-destructive-foreground: var(--color-on-error-container);
+  --color-input: var(--color-border-strong);
+  --color-ring: var(--color-focus);
 
-  --color-accent: hsl(var(--accent));
-  --color-accent-foreground: hsl(var(--accent-foreground));
+  /* Type scale */
+  --text-headline-lg: 24px;
+  --text-headline-lg--line-height: 32px;
+  --text-headline-lg--font-weight: 600;
+  --text-headline-lg--letter-spacing: -0.3px;
+  --text-headline-md: 18px;
+  --text-headline-md--line-height: 26px;
+  --text-headline-md--font-weight: 600;
+  --text-headline-md--letter-spacing: -0.2px;
+  --text-title-md: 15px;
+  --text-title-md--line-height: 22px;
+  --text-title-md--font-weight: 600;
+  --text-title-md--letter-spacing: -0.1px;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 24px;
+  --text-body-lg--font-weight: 400;
+  --text-body-lg--letter-spacing: 0;
+  --text-body-md: 14px;
+  --text-body-md--line-height: 22px;
+  --text-body-md--font-weight: 400;
+  --text-body-md--letter-spacing: 0;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 19px;
+  --text-body-sm--font-weight: 400;
+  --text-body-sm--letter-spacing: 0;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 500;
+  --text-label-lg--letter-spacing: 0;
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--font-weight: 600;
+  --text-label-md--letter-spacing: 0.4px;
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--font-weight: 500;
+  --text-label-sm--letter-spacing: 0.2px;
+  --text-mono-sm: 12px;
+  --text-mono-sm--line-height: 16px;
+  --text-mono-sm--font-weight: 500;
+  --text-mono-sm--letter-spacing: 0;
 
-  --color-destructive: hsl(var(--destructive));
-  --color-destructive-foreground: hsl(var(--destructive-foreground));
-
-  --color-border: hsl(var(--border));
-  --color-input: hsl(var(--input));
-  --color-ring: hsl(var(--ring));
-
-  --color-chart-1: hsl(var(--chart-1));
-  --color-chart-2: hsl(var(--chart-2));
-  --color-chart-3: hsl(var(--chart-3));
-  --color-chart-4: hsl(var(--chart-4));
-  --color-chart-5: hsl(var(--chart-5));
-
+  /* Radius: legacy aliases preserved; new work uses semantic tokens */
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --radius-full: 9999px;
+
+  /* Spacing */
+  --spacing-gutter-2xs: 2px;
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-gutter-2xl: 48px;
+  --spacing-sidebar: 240px;
+  --spacing-header: 64px;
+  --spacing-page-margin: 16px;
+  --spacing-section: 24px;
+  --spacing-control: 36px;
+  --spacing-control-sm: 24px;
+  --spacing-touch-target: 44px;
+
+  /* Elevation and motion */
+  --shadow-e1: 0 1px 2px 0 rgb(0 0 0 / 0.40);
+  --shadow-e2: 0 2px 8px -2px rgb(0 0 0 / 0.45), 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  --shadow-e3: 0 12px 32px -8px rgb(0 0 0 / 0.55), 0 2px 6px -2px rgb(0 0 0 / 0.40);
+  --duration-state: 150ms;
+  --duration-panel: 200ms;
+  --ease-state: ease-out;
+  --ease-panel: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /*
@@ -128,49 +229,70 @@
   --radius: 0.5rem;
 } */
 
+  /*
+    Legacy shadcn-compatible raw variables. They hold complete color values
+    (not HSL channels) so direct var(--...) consumers such as the toaster
+    stay valid. The approved @theme tokens above are the source of truth.
+  */
   :root {
-    --background: 0 0% 100%; /* #ffffff */
-    --foreground: 225 5.9% 13.3%; /* #202124 */
-    --card: 0 0% 100%; /* #ffffff */
-    --card-foreground: 225 5.9% 13.3%; /* #202124 */
-    --popover: 0 0% 100%; /* #ffffff */
-    --popover-foreground: 225 5.9% 13.3%; /* #202124 */
-    --primary: 164.2 85.7% 16.5%; /* #064e3b */
-    --primary-foreground: 0 0% 100%; /* #ffffff */
-    --secondary: 150 16.7% 97.6%; /* #f8faf9 */
-    --secondary-foreground: 225 5.9% 13.3%; /* #202124 */
-    --muted: 210 16.7% 95.3%; /* #f1f3f5 */
-    --muted-foreground: 213.3 4.5% 39%; /* #5f6368 */
-    --accent: 151.8 81% 95.9%; /* #ecfdf5 */
-    --accent-foreground: 164.2 85.7% 16.5%; /* #064e3b */
-    --destructive: 0 72.2% 50.6%; /* #dc2626 */
-    --destructive-foreground: 0 0% 100%; /* #ffffff */
-    --border: 217.5 13.8% 88.6%; /* #dee1e6 */
-    --input: 217.5 13.8% 88.6%; /* #dee1e6 */
-    --ring: 164.2 85.7% 16.5%; /* #064e3b */
+    --background: #0E1511;
+    --foreground: #DDE4DD;
+    --card: #161D19;
+    --card-foreground: #DDE4DD;
+    --popover: #2F3632;
+    --popover-foreground: #DDE4DD;
+    --primary: #10B981;
+    --primary-foreground: #002B1B;
+    --secondary: #242C27;
+    --secondary-foreground: #DDE4DD;
+    --muted: #1A211D;
+    --muted-foreground: #86948A;
+    --accent: #4EDEA3;
+    --accent-foreground: #002B1B;
+    --destructive: #93000A;
+    --destructive-foreground: #FFDAD6;
+    --border: #3C4A42;
+    --input: #6A7F72;
+    --ring: #4EDEA3;
     --radius: 0.5rem;
   }
 
+  /* Migration alias only: the palette is dark at :root and never needs .dark. */
   .dark {
-    --background: 0 0% 5%;
-    --foreground: 0 0% 95%;
-    --card: 0 0% 10%;
-    --card-foreground: 0 0% 95%;
-    --popover: 0 0% 10%;
-    --popover-foreground: 0 0% 95%;
-    --primary: 165 100% 45%; /* #00CC99 */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 15%;
-    --secondary-foreground: 0 0% 100%;
-    --muted: 0 0% 30%;
-    --muted-foreground: 0 0% 70%;
-    --accent: 165 100% 25%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 100% 45%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 25%;
-    --input: 0 0% 20%;
-    --ring: 165 100% 45%;
+    --background: #0E1511;
+    --foreground: #DDE4DD;
+    --card: #161D19;
+    --card-foreground: #DDE4DD;
+    --popover: #2F3632;
+    --popover-foreground: #DDE4DD;
+    --primary: #10B981;
+    --primary-foreground: #002B1B;
+    --secondary: #242C27;
+    --secondary-foreground: #DDE4DD;
+    --muted: #1A211D;
+    --muted-foreground: #86948A;
+    --accent: #4EDEA3;
+    --accent-foreground: #002B1B;
+    --destructive: #93000A;
+    --destructive-foreground: #FFDAD6;
+    --border: #3C4A42;
+    --input: #6A7F72;
+    --ring: #4EDEA3;
+    --radius: 0.5rem;
+  }
+
+  /* Mobile-first responsive spacing overrides for the approved layout tokens */
+  @media (width >= 768px) {
+    :root {
+      --spacing-page-margin: 24px;
+    }
+  }
+
+  @media (width >= 1024px) {
+    :root {
+      --spacing-page-margin: 32px;
+      --spacing-section: 32px;
+    }
   }
 }
 
@@ -178,6 +300,12 @@
   * {
     @apply border-border;
   }
+
+  ::selection {
+    background-color: var(--color-selection-bg);
+    color: var(--color-selection-text);
+  }
+
   h1,
   h2,
   h3 {

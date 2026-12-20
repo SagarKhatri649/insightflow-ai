@@ -21,11 +21,10 @@ type MarkdownContentProps = {
 };
 
 const SUMMARY_STYLES = {
-  heading:
-    "mb-2 mt-4 font-heading text-sm font-bold text-[#064e3b] first:mt-0 sm:text-base",
-  paragraph: "mb-3 leading-relaxed last:mb-0",
+  heading: "mb-2 mt-4 font-heading text-title-md text-text first:mt-0",
+  paragraph: "mb-3 text-body-lg leading-relaxed last:mb-0",
   listRow: "mb-1.5 flex gap-2 leading-relaxed",
-  marker: "shrink-0 font-semibold text-[#064e3b]",
+  marker: "shrink-0 font-semibold text-accent",
 } as const;
 
 const ANSWER_STYLES = {
@@ -101,7 +100,7 @@ function Block({
       <p className={styles.listRow}>
         <span
           aria-hidden="true"
-          className="mt-[0.45em] h-1.5 w-1.5 shrink-0 rounded-full bg-[#10b981]"
+          className="mt-[0.45em] h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
         />
         <span>
           <InlineText text={block.text} />

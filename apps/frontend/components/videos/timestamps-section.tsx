@@ -47,50 +47,49 @@ export default function TimestampsSection({
   return (
     <section
       aria-labelledby="timestamps-heading"
-      className="rounded-2xl border border-[#dee1e6] bg-white p-4 shadow-sm sm:p-5"
+      className="rounded-card border border-border bg-surface-1 p-gutter-md shadow-e1"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#dee1e6] pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ecfdf5] text-[#064e3b]">
-            <Clock3 aria-hidden="true" className="h-4 w-4 text-[#064e3b]" />
+      <div className="mb-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm border-b border-divider pb-gutter-md">
+        <div className="flex min-w-0 items-center gap-gutter-sm">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-surface-2 text-accent">
+            <Clock3 aria-hidden="true" className="h-4 w-4 text-accent" />
           </div>
           <h2
             id="timestamps-heading"
-            className="font-heading text-base font-bold text-[#064e3b] sm:text-lg"
+            className="min-w-0 font-heading text-title-md font-semibold text-text"
           >
             Video Timestamps
           </h2>
         </div>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={handleCopy}
-          className="h-9 rounded-lg border-[#dee1e6] bg-white px-3.5 font-heading text-xs font-semibold text-[#064e3b] shadow-2xs hover:border-[#064e3b] hover:bg-[#ecfdf5] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
         >
           <Copy aria-hidden="true" className="h-3.5 w-3.5" />
           Copy timestamps
         </Button>
       </div>
 
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-gutter-xs">
         {topics.map((topic) => (
           <li key={`${topic.cueIndex}-${topic.startMs}`}>
             <a
               href={buildSeekUrl(youtubeVideoId, topic.startMs)}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex items-start gap-3 rounded-xl border border-[#dee1e6]/60 bg-[#f8faf9] px-3 py-2.5 transition-colors hover:border-[#064e3b] hover:bg-[#ecfdf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+              className="group flex min-h-touch-target items-center gap-gutter-sm rounded-control border border-transparent px-gutter-sm py-gutter-sm transition-colors duration-state ease-state hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              <span className="mt-0.5 shrink-0 font-heading text-xs font-semibold tabular-nums text-[#064e3b] sm:text-sm">
+              <span className="shrink-0 font-mono text-mono-sm font-medium tabular-nums text-text-muted transition-colors group-hover:text-accent">
                 {formatTimestamp(topic.startMs)}
               </span>
-              <span className="min-w-0 flex-1 text-sm leading-6 text-[#3c4043] group-hover:text-[#064e3b]">
+              <span className="min-w-0 flex-1 text-body-sm text-text-secondary transition-colors group-hover:text-text">
                 {topic.title}
               </span>
               <ExternalLink
                 aria-hidden="true"
-                className="mt-1 h-3.5 w-3.5 shrink-0 text-[#5f6368] group-hover:text-[#064e3b]"
+                className="h-3.5 w-3.5 shrink-0 text-text-muted transition-colors group-hover:text-accent"
               />
               <span className="sr-only"> (opens in a new tab)</span>
             </a>

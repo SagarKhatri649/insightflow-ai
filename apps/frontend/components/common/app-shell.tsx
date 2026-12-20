@@ -27,7 +27,7 @@ function getPageTitle(pathname: string) {
 }
 
 function isMobileViewport() {
-  return window.matchMedia("(max-width: 767px)").matches;
+  return window.matchMedia("(max-width: 1023px)").matches;
 }
 
 export default function AppShell({
@@ -72,7 +72,7 @@ export default function AppShell({
   useEffect(() => {
     if (!isMenuOpen) return;
 
-    const desktopQuery = window.matchMedia("(min-width: 768px)");
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
 
     if (desktopQuery.matches) {
       const activeElement = document.activeElement;
@@ -126,13 +126,13 @@ export default function AppShell({
   }, [isMenuOpen]);
 
   return (
-    <div className="flex min-h-dvh bg-white text-[#202124]">
+    <div className="flex min-h-dvh bg-canvas text-text">
       {isMenuOpen && (
         <button
           type="button"
           aria-label="Close navigation menu"
           tabIndex={-1}
-          className="fixed inset-0 z-30 bg-black/20 md:hidden"
+          className="fixed inset-0 z-30 bg-surface-sunken/90 lg:hidden"
           onClick={closeMenu}
         />
       )}
@@ -140,27 +140,27 @@ export default function AppShell({
       <aside
         id="app-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#dee1e6] bg-white transition-[transform,visibility] duration-200 md:static md:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-sidebar flex-col border-r border-border bg-surface-1 shadow-e3 transition-[transform,visibility] duration-panel ease-panel lg:static lg:translate-x-0 lg:shadow-none",
           isMenuOpen
             ? "translate-x-0"
-            : "-translate-x-full invisible md:visible",
+            : "-translate-x-full invisible lg:visible",
         )}
       >
-        <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-[#dee1e6] px-5">
+        <div className="flex h-header shrink-0 items-center justify-between border-b border-border px-gutter-lg">
           <Link
             href="/dashboard"
-            className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+            className="flex min-h-touch-target min-w-0 items-center gap-gutter-sm rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             onClick={closeMenu}
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#064e3b]/20 bg-[#064e3b]/5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-border bg-accent-subtle">
               <img
                 src="/breeze.svg"
                 alt=""
                 aria-hidden="true"
-                className="h-6 w-6"
+                className="h-5 w-5"
               />
             </span>
-            <span className="truncate font-heading text-lg font-bold tracking-tight text-[#064e3b]">
+            <span className="truncate font-heading text-title-md text-text">
               InsightFlow
             </span>
           </Link>
@@ -168,7 +168,7 @@ export default function AppShell({
             ref={closeButtonRef}
             type="button"
             aria-label="Close navigation menu"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#064e3b] transition-colors hover:bg-[#ecfdf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 md:hidden"
+            className="flex min-h-touch-target min-w-touch-target shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors duration-state ease-state hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:hidden"
             onClick={closeMenu}
           >
             <X aria-hidden="true" className="h-5 w-5" />
@@ -176,7 +176,7 @@ export default function AppShell({
         </div>
 
         <nav
-          className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-4"
+          className="flex min-h-0 flex-1 flex-col gap-gutter-xs overflow-y-auto p-gutter-md"
           aria-label="Application navigation"
         >
           {navigation.map(({ href, label, icon: Icon }) => {
@@ -192,19 +192,12 @@ export default function AppShell({
                 onClick={closeMenu}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2",
-                  href === "/settings" && "mt-auto",
+                  "flex min-h-touch-target items-center gap-gutter-sm rounded-control border px-gutter-md py-gutter-sm text-label-lg transition-colors duration-state ease-state focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
                   isActive
-                    ? "bg-[#ecfdf5] text-[#064e3b]"
-                    : "text-[#5f6368] hover:bg-[#f1f3f5] hover:text-[#064e3b]",
+                    ? "border-border bg-surface-3 text-accent"
+                    : "border-transparent text-text-secondary hover:bg-surface-2 hover:text-text",
                 )}
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-[#064e3b]"
-                  />
-                )}
                 <Icon aria-hidden="true" className="h-4 w-4" />
                 {label}
               </Link>
@@ -214,7 +207,7 @@ export default function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between gap-4 border-b border-[#dee1e6] bg-white px-4 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-header shrink-0 items-center justify-between gap-gutter-md border-b border-border bg-surface-1 px-page-margin">
           <div className="flex min-w-0 items-center gap-3">
             <button
               ref={menuButtonRef}
@@ -224,12 +217,12 @@ export default function AppShell({
               }
               aria-expanded={isMenuOpen}
               aria-controls="app-sidebar"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#064e3b] transition-colors hover:bg-[#ecfdf5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 md:hidden"
+              className="flex min-h-touch-target min-w-touch-target shrink-0 items-center justify-center rounded-control border border-border bg-surface-2 text-text-secondary transition-colors duration-state ease-state hover:bg-surface-3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:hidden"
               onClick={() => setIsMenuOpen((open) => !open)}
             >
               <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
-            <span className="truncate font-heading text-sm font-semibold text-[#064e3b] sm:text-base">
+            <span className="truncate font-heading text-headline-md text-text">
               {pageTitle}
             </span>
           </div>
@@ -238,18 +231,38 @@ export default function AppShell({
             <Button
               asChild
               size="sm"
-              className="h-9 rounded-lg bg-[#064e3b] px-3.5 font-heading text-xs font-semibold text-white shadow-sm hover:bg-[#04382b] sm:text-sm"
+              className="min-h-touch-target whitespace-nowrap"
             >
               <Link href="/upload" aria-label="Upload video">
                 <Upload aria-hidden="true" className="h-4 w-4" />
                 <span className="hidden sm:inline">Upload</span>
               </Link>
             </Button>
-            <span
-              aria-hidden="true"
-              className="h-6 w-px shrink-0 bg-[#dee1e6]"
+            <span aria-hidden="true" className="h-6 w-px shrink-0 bg-divider" />
+            <UserButton
+              appearance={{
+                variables: {
+                  colorPrimary: "var(--color-accent-solid)",
+                  colorPrimaryForeground: "var(--color-on-accent)",
+                  colorForeground: "var(--color-text)",
+                  colorMuted: "var(--color-surface-2)",
+                  colorMutedForeground: "var(--color-text-secondary)",
+                  colorBackground: "var(--color-surface-1)",
+                  colorBorder: "var(--color-border)",
+                  colorRing: "var(--color-focus)",
+                },
+                elements: {
+                  userButtonTrigger:
+                    "min-h-touch-target min-w-touch-target rounded-full border border-border bg-surface-2 hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                  userButtonAvatarBox: "size-8",
+                  userButtonPopoverCard:
+                    "border border-border bg-surface-1 text-text shadow-e2",
+                  userButtonPopoverActionButton:
+                    "text-text-secondary hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                  userButtonPopoverActionButtonIcon: "text-accent",
+                },
+              }}
             />
-            <UserButton />
           </div>
         </header>
 

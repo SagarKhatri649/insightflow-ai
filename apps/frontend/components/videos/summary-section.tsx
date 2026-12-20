@@ -84,7 +84,7 @@ export default function SummarySection({
     <section
       aria-labelledby="ai-summary-heading"
       aria-busy={isGenerating}
-      className="rounded-2xl border border-[#dee1e6] bg-white p-4 shadow-sm sm:p-5"
+      className="flex min-w-0 flex-col gap-gutter-md"
     >
       <p
         role="status"
@@ -96,16 +96,16 @@ export default function SummarySection({
       </p>
 
       {/* Header: title and generate action */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#dee1e6] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#064e3b] shadow-2xs">
-            <Lightbulb aria-hidden="true" className="h-4 w-4 text-[#064e3b]" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-control bg-accent-subtle text-accent">
+            <Lightbulb aria-hidden="true" className="h-4 w-4" />
           </div>
           <h2
             id="ai-summary-heading"
             ref={summaryHeadingRef}
             tabIndex={-1}
-            className="rounded font-heading text-base font-bold text-[#064e3b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 focus-visible:ring-offset-white sm:text-lg"
+            className="rounded-control font-heading text-headline-md text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             AI Summary
           </h2>
@@ -118,7 +118,7 @@ export default function SummarySection({
             ref={generateButtonRef}
             onClick={handleGenerate}
             disabled={isGenerating}
-            className="h-9 rounded-lg border border-[#a7f3d0] bg-[#ecfdf5] px-3.5 font-heading text-xs font-semibold whitespace-nowrap text-[#064e3b] shadow-sm hover:bg-[#d1fae5] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-touch-target whitespace-nowrap"
           >
             {isGenerating ? (
               <Loader2
@@ -139,7 +139,7 @@ export default function SummarySection({
           role="region"
           aria-label="Summary content"
           tabIndex={0}
-          className="max-h-[min(65vh,44rem)] overflow-y-auto rounded-xl border border-[#a7f3d0]/70 bg-[#ecfdf5]/40 p-4 text-sm leading-6 text-[#3c4043] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 sm:p-5 sm:text-base"
+          className="min-h-0 max-h-[min(65vh,44rem)] overflow-y-auto rounded-card border border-border bg-surface-2 p-gutter-md text-body-lg text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:p-gutter-lg"
         >
           <div className="sm:max-w-[75ch]">
             <MarkdownContent
@@ -151,11 +151,11 @@ export default function SummarySection({
         </div>
       ) : hasTranscript ? (
         isGenerating ? (
-          <div className="rounded-lg border border-[#a7f3d0]/70 bg-white p-5 text-sm leading-6 text-[#5f6368] sm:p-6">
+          <div className="rounded-card border border-border bg-surface-2 p-gutter-md text-body-md text-text-secondary sm:p-gutter-lg">
             <p className="flex items-center gap-2">
               <Loader2
                 aria-hidden="true"
-                className="h-3.5 w-3.5 shrink-0 animate-spin text-[#064e3b]"
+                className="h-3.5 w-3.5 shrink-0 animate-spin text-accent"
               />
               Generating a summary and key points from the transcript…
             </p>
@@ -163,7 +163,7 @@ export default function SummarySection({
         ) : error ? (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-5 text-sm leading-6 text-red-700 sm:p-6"
+            className="flex items-start gap-2 rounded-card border border-error bg-error-container p-gutter-md text-body-md text-on-error-container sm:p-gutter-lg"
           >
             <AlertCircle
               aria-hidden="true"
@@ -172,12 +172,12 @@ export default function SummarySection({
             <p>{error}</p>
           </div>
         ) : (
-          <div className="rounded-lg border border-[#a7f3d0]/70 bg-white p-5 text-sm leading-6 text-[#5f6368] sm:p-6">
+          <div className="rounded-card border border-border bg-surface-2 p-gutter-md text-body-md text-text-secondary sm:p-gutter-lg">
             <p>Generate a summary and key points from the saved transcript.</p>
           </div>
         )
       ) : (
-        <div className="rounded-lg border border-[#a7f3d0]/70 bg-white p-5 text-sm leading-6 text-[#5f6368] sm:p-6">
+        <div className="rounded-card border border-border bg-surface-2 p-gutter-md text-body-md text-text-secondary sm:p-gutter-lg">
           <p>
             Summaries become available once transcription is complete. Check
             back after the transcript is ready.
