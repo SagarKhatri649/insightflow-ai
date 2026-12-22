@@ -13,9 +13,9 @@ const buttonVariants = cva(
           "bg-primary text-primary-foreground hover:bg-accent-solid-hover",
         destructive: "bg-error-container text-on-error-container",
         outline:
-          "border border-border bg-transparent text-text hover:bg-surface-2 hover:text-text",
+          "border border-border-strong bg-transparent text-text hover:bg-surface-2 hover:text-text",
         secondary:
-          "border border-border bg-surface-2 text-text hover:bg-surface-3",
+          "border border-border-strong bg-surface-1 text-text hover:bg-surface-2",
         ghost: "text-text-secondary hover:bg-surface-2 hover:text-text",
         link: "text-accent underline-offset-4 hover:underline",
       },

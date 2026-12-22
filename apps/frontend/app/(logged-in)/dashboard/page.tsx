@@ -43,34 +43,34 @@ const postIdPattern =
 
 function getStatusClasses(status: string) {
   if (status === "completed" || status === "transcribed") {
-    return "border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]";
+    return "border-transparent bg-success-container text-on-success-container";
   }
 
   if (status === "failed") {
-    return "border-red-200 bg-red-50 text-red-700";
+    return "border-transparent bg-error-container text-on-error-container";
   }
 
   if (status === "processing") {
-    return "border-[#dee1e6] bg-white text-[#5f6368]";
+    return "border-transparent bg-surface-2 text-accent";
   }
 
-  return "border-[#dee1e6] bg-[#f1f3f5] text-[#5f6368]";
+  return "border-transparent bg-surface-1 text-text-secondary";
 }
 
 function getStatusTileClasses(status: string) {
   if (status === "completed" || status === "transcribed") {
-    return "border border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]";
+    return "border border-border bg-success-container text-on-success-container";
   }
 
   if (status === "failed") {
-    return "border border-red-200 bg-red-50 text-red-700";
+    return "border border-error bg-error-container text-on-error-container";
   }
 
   if (status === "processing" || status === "uploaded") {
-    return "border border-[#dee1e6] bg-[#f8faf9] text-[#064e3b]";
+    return "border border-border bg-surface-2 text-accent";
   }
 
-  return "border border-[#dee1e6] bg-[#f1f3f5] text-[#5f6368]";
+  return "border border-border bg-surface-1 text-text-secondary";
 }
 
 function getStatusIcon(status: string) {
@@ -110,21 +110,21 @@ export default async function DashboardPage() {
   ).length;
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-7 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="mx-auto w-full max-w-6xl space-y-section px-page-margin py-gutter-lg lg:py-gutter-xl">
       {/* Welcome Section */}
-      <section className="space-y-1.5">
+      <section className="space-y-gutter-xs">
         <div className="max-w-4xl">
-          <h1 className="font-heading text-3xl font-bold tracking-tight text-[#0f172a] sm:text-4xl">
+          <h1 className="font-heading text-headline-lg text-text">
             Welcome back, {displayName}
           </h1>
-          <p className="text-base leading-relaxed text-[#475569]">
+          <p className="text-body-md text-text-secondary">
             Ready to turn your videos into actionable insights? Upload a file to
             create a transcript, summary, and key points.
           </p>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 items-stretch gap-gutter-md md:grid-cols-2">
         {/* Quick Upload */}
         <section
           aria-label="Quick upload"
@@ -140,17 +140,20 @@ export default async function DashboardPage() {
       </div>
 
       {/* Recent Videos Section */}
-      <section aria-labelledby="recent-videos-heading" className="space-y-3.5">
-        <div className="flex items-center justify-between gap-3">
+      <section
+        aria-labelledby="recent-videos-heading"
+        className="space-y-gutter-md"
+      >
+        <div className="flex items-center justify-between gap-gutter-md">
           <h2
             id="recent-videos-heading"
-            className="font-heading text-base font-semibold text-[#064e3b] md:text-lg"
+            className="font-heading text-headline-md text-text"
           >
             Recent Videos
           </h2>
           <Link
             href="/posts"
-            className="group inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[#064e3b] transition-colors hover:bg-[#ecfdf5] hover:text-[#04382b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+            className="group inline-flex min-h-touch-target items-center gap-gutter-xs rounded-control px-gutter-sm text-label-lg text-accent transition-colors duration-state ease-state hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <span>View library</span>
             <ArrowRight
@@ -163,7 +166,7 @@ export default async function DashboardPage() {
         {workspaceError ? (
           <div
             role="alert"
-            className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700 shadow-sm sm:p-6"
+            className="flex items-start gap-gutter-sm rounded-card border border-error bg-error-container p-gutter-md text-body-md text-on-error-container sm:p-gutter-lg"
           >
             <AlertTriangle
               aria-hidden="true"
@@ -175,38 +178,32 @@ export default async function DashboardPage() {
             </p>
           </div>
         ) : workspaceItems.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#dee1e6] bg-white p-8 text-center shadow-sm sm:p-12">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ecfdf5] text-[#064e3b]">
-              <FileVideo
-                aria-hidden="true"
-                className="h-6 w-6 text-[#10b981]"
-              />
+          <div className="rounded-card border border-border bg-surface-1 p-gutter-lg text-center shadow-e1 sm:p-gutter-xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent-subtle text-on-accent-subtle">
+              <FileVideo aria-hidden="true" className="h-6 w-6" />
             </div>
-            <h3 className="mt-4 font-heading text-base font-bold text-[#064e3b]">
+            <h3 className="mt-gutter-md font-heading text-title-md text-text">
               No videos yet
             </h3>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-[#5f6368]">
+            <p className="mx-auto mt-gutter-xs max-w-sm text-body-md text-text-secondary">
               Upload your first video to create a transcript and summary.
             </p>
-            <Button
-              asChild
-              className="mt-5 h-9 rounded-lg bg-[#064e3b] px-4 font-heading text-sm font-semibold text-white shadow-sm hover:bg-[#04382b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
-            >
+            <Button asChild className="mt-gutter-md min-h-touch-target">
               <Link href="/upload">Upload your first video</Link>
             </Button>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-[#dee1e6] bg-white shadow-sm">
+          <div className="overflow-hidden rounded-card border border-border bg-surface-1 shadow-e1">
             <div
               aria-hidden="true"
-              className="hidden border-b border-[#dee1e6] bg-[#f8faf9] px-6 py-3 text-xs font-semibold text-[#5f6368] lg:flex lg:items-center lg:gap-4"
+              className="hidden items-center gap-gutter-md border-b border-divider bg-surface-2 px-gutter-lg py-gutter-md text-label-md text-text-secondary uppercase tracking-wider lg:flex"
             >
               <span className="min-w-0 flex-1">Video Name</span>
               <span className="w-32 shrink-0">Upload Date</span>
               <span className="w-32 shrink-0 text-center">Status</span>
               <span className="w-24 shrink-0 text-right">Action</span>
             </div>
-            <ul className="divide-y divide-[#dee1e6]">
+            <ul className="divide-y divide-divider">
               {workspaceItems.map((item) => {
                 const statusLabel =
                   statusLabels[item.status] ?? "Unknown status";
@@ -238,7 +235,7 @@ export default async function DashboardPage() {
                     className={`flex ${sizeClass} shrink-0 items-center justify-center ${getStatusTileClasses(item.status)}`}
                   >
                     {isCompleted ? (
-                      <Play className="ml-0.5 h-4 w-4 fill-[#064e3b] text-[#064e3b]" />
+                      <Play className="ml-0.5 h-4 w-4 fill-current" />
                     ) : isProcessing ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
@@ -250,32 +247,34 @@ export default async function DashboardPage() {
                 return (
                   <li
                     key={item.id}
-                    className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[#f8faf9] focus-within:bg-[#f8faf9] sm:px-6 lg:flex-row lg:items-center lg:gap-4"
+                    className="flex flex-col gap-gutter-md px-gutter-md py-gutter-md transition-colors duration-state ease-state hover:bg-surface-2 focus-within:bg-surface-2 sm:px-gutter-lg lg:flex-row lg:items-center"
                   >
                     {/* Video Name with status icon tile */}
-                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-gutter-md">
                       {isYouTubeItem ? (
                         <VideoThumbnail
                           youtubeVideoId={item.youtube_video_id}
                           fileUrl={item.file_url}
                           alt=""
-                          className="h-9 w-16 shrink-0 rounded-md object-cover"
-                          fallback={renderStatusTile("h-9 w-16 rounded-md")}
+                          className="h-9 w-16 shrink-0 rounded-control object-cover"
+                          fallback={renderStatusTile(
+                            "h-9 w-16 rounded-control",
+                          )}
                         />
                       ) : (
-                        renderStatusTile("h-10 w-10 rounded-lg")
+                        renderStatusTile("h-10 w-10 rounded-control")
                       )}
                       <span
-                        className="truncate text-sm font-semibold text-[#202124]"
+                        className="truncate text-body-md font-semibold text-text"
                         title={item.file_name}
                       >
                         {item.file_name}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 lg:flex-nowrap lg:gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-gutter-md lg:flex-nowrap">
                       {/* Upload Date */}
-                      <div className="text-xs text-[#5f6368] lg:w-32 lg:shrink-0">
+                      <div className="font-mono text-mono-sm tabular-nums text-text-secondary lg:w-32 lg:shrink-0">
                         <span className="mr-2 font-semibold lg:sr-only">
                           Uploaded:
                         </span>
@@ -286,8 +285,9 @@ export default async function DashboardPage() {
                       <div className="flex lg:w-32 lg:shrink-0 lg:justify-center">
                         <Badge
                           variant="outline"
-                          className={`w-fit text-xs font-semibold ${getStatusClasses(item.status)}`}
+                          className={`w-fit ${getStatusClasses(item.status)}`}
                         >
+                          <StatusIcon aria-hidden="true" />
                           {statusLabel}
                         </Badge>
                       </div>
@@ -298,8 +298,8 @@ export default async function DashboardPage() {
                           <Button
                             asChild
                             size="sm"
-                            variant="outline"
-                            className="h-9 rounded-lg border-[#dee1e6] bg-white px-3.5 font-heading text-xs font-semibold text-[#064e3b] shadow-2xs hover:border-[#064e3b] hover:bg-[#ecfdf5] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+                            variant="secondary"
+                            className="min-h-touch-target"
                           >
                             <Link
                               href={resultHref}
@@ -317,7 +317,7 @@ export default async function DashboardPage() {
                                 ? `Failed: ${item.file_name}`
                                 : `Waiting for ${item.file_name}`
                             }
-                            className="h-9 cursor-not-allowed rounded-lg border border-[#dee1e6] bg-[#f8faf9] px-3.5 font-heading text-xs font-medium text-[#979797]"
+                            className="min-h-touch-target cursor-not-allowed rounded-control border border-border bg-surface-1 px-gutter-md text-label-sm text-text-muted disabled:opacity-50"
                           >
                             {item.status === "failed" ? "Failed" : "Wait"}
                           </button>
@@ -335,40 +335,49 @@ export default async function DashboardPage() {
       {/* Workspace Summary */}
       <section
         aria-labelledby="workspace-summary-heading"
-        className="rounded-xl border border-[#dee1e6] bg-white p-5 shadow-sm sm:p-6"
+        className="rounded-card border border-border bg-surface-1 p-gutter-md shadow-e1 sm:p-gutter-lg"
       >
-        <div className="flex flex-col gap-3 border-b border-[#dee1e6] pb-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-gutter-sm border-b border-divider pb-gutter-md sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2
               id="workspace-summary-heading"
-              className="font-heading text-xs font-bold tracking-wider text-[#064e3b] uppercase"
+              className="font-heading text-label-md text-text-secondary uppercase tracking-wider"
             >
               Workspace Summary
             </h2>
-            <p className="mt-1 text-sm text-[#5f6368]">
+            <p className="mt-gutter-xs text-body-sm text-text-secondary">
               {workspaceError
                 ? "Summary is temporarily unavailable."
                 : "Based on your 5 most recent items."}
             </p>
           </div>
           <span
-            className={`inline-flex w-fit shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+            className={`inline-flex w-fit shrink-0 items-center gap-gutter-xs rounded-chip border px-gutter-sm py-gutter-xs text-label-sm ${
               workspaceError
-                ? "border-red-200 bg-red-50 text-red-700"
-                : "border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]"
+                ? "border-error bg-error-container text-on-error-container"
+                : "border-border bg-surface-2 text-text-secondary"
             }`}
           >
+            {workspaceError ? (
+              <AlertTriangle aria-hidden="true" className="h-3 w-3" />
+            ) : (
+              <Info aria-hidden="true" className="h-3 w-3" />
+            )}
             {workspaceError ? "Unavailable" : "Latest 5"}
           </span>
         </div>
 
-        <div className="grid gap-4 pt-5 sm:grid-cols-2">
-          <div className="rounded-xl border border-[#dee1e6] bg-[#f8faf9] px-5 py-4">
+        <div className="grid gap-gutter-md pt-gutter-md sm:grid-cols-2">
+          <div className="rounded-card border border-border bg-surface-2 p-gutter-md">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-semibold text-[#202124]">
+              <span className="text-body-md font-semibold text-text">
                 Recent uploads
               </span>
-              <span className="font-heading text-3xl font-bold text-[#064e3b]">
+              <span
+                className={`font-mono text-mono-sm tabular-nums ${
+                  workspaceError ? "text-text-secondary" : "text-accent"
+                }`}
+              >
                 {workspaceError ? (
                   <>
                     <span aria-hidden="true">—</span>
@@ -379,17 +388,21 @@ export default async function DashboardPage() {
                 )}
               </span>
             </div>
-            <p className="mt-1 text-xs text-[#5f6368]">
+            <p className="mt-gutter-xs text-body-sm text-text-secondary">
               Files shown in this view
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#dee1e6] bg-[#f8faf9] px-5 py-4">
+          <div className="rounded-card border border-border bg-surface-2 p-gutter-md">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-semibold text-[#202124]">
+              <span className="text-body-md font-semibold text-text">
                 Transcripts ready
               </span>
-              <span className="font-heading text-3xl font-bold text-[#064e3b]">
+              <span
+                className={`font-mono text-mono-sm tabular-nums ${
+                  workspaceError ? "text-text-secondary" : "text-accent"
+                }`}
+              >
                 {workspaceError ? (
                   <>
                     <span aria-hidden="true">—</span>
@@ -400,16 +413,16 @@ export default async function DashboardPage() {
                 )}
               </span>
             </div>
-            <p className="mt-1 text-xs text-[#5f6368]">
+            <p className="mt-gutter-xs text-body-sm text-text-secondary">
               Available for review and export
             </p>
           </div>
         </div>
 
-        <div className="mt-5 flex items-center gap-1.5 border-t border-[#dee1e6] pt-4 text-xs text-[#5f6368]">
+        <div className="mt-gutter-md flex items-center gap-gutter-xs border-t border-divider pt-gutter-md text-body-sm text-text-secondary">
           <Info
             aria-hidden="true"
-            className="h-3.5 w-3.5 shrink-0 text-[#064e3b]"
+            className="h-3.5 w-3.5 shrink-0 text-accent"
           />
           <span>Fast AI transcription powered by Groq</span>
         </div>

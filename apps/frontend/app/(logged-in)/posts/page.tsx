@@ -12,6 +12,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import VideoThumbnail from "@/components/videos/video-thumbnail";
 import getDbConnection from "@/lib/db";
 
@@ -67,34 +68,18 @@ function formatFileType(fileType: string | null | undefined, fileName: string) {
 
 function getStatusClasses(status: string) {
   if (status === "completed" || status === "transcribed") {
-    return "border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]";
+    return "border-transparent bg-success-container text-on-success-container";
   }
 
   if (status === "failed") {
-    return "border-red-200 bg-red-50 text-red-700";
+    return "border-transparent bg-error-container text-on-error-container";
   }
 
   if (status === "processing" || status === "uploaded") {
-    return "border-[#dee1e6] bg-white text-[#5f6368]";
+    return "border-transparent bg-surface-2 text-accent";
   }
 
-  return "border-[#dee1e6] bg-[#f1f3f5] text-[#5f6368]";
-}
-
-function getStatusTileClasses(status: string) {
-  if (status === "completed" || status === "transcribed") {
-    return "border border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]";
-  }
-
-  if (status === "failed") {
-    return "border border-red-200 bg-red-50 text-red-600";
-  }
-
-  if (status === "processing" || status === "uploaded") {
-    return "border border-[#dee1e6] bg-[#f8faf9] text-[#064e3b]";
-  }
-
-  return "border border-[#dee1e6] bg-[#f1f3f5] text-[#5f6368]";
+  return "border-transparent bg-surface-1 text-text-secondary";
 }
 
 export default async function VideoLibraryPage(props: {
@@ -167,25 +152,25 @@ export default async function VideoLibraryPage(props: {
     Boolean(searchQuery) || statusFilter !== "all" || sortOrder !== "newest";
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="mx-auto w-full max-w-6xl px-page-margin py-gutter-lg lg:py-gutter-xl">
       {/* Header Section */}
       <header className="max-w-2xl">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#064e3b] sm:text-3xl">
+        <h1 className="font-heading text-headline-lg text-text">
           Video Library
         </h1>
-        <p className="mt-2 text-sm leading-6 text-[#5f6368] sm:text-base">
+        <p className="mt-gutter-xs text-body-md text-text-secondary">
           Browse, search, and manage all your uploaded videos, transcripts, and
           insights.
         </p>
       </header>
 
       {/* Search and Filter Controls Toolbar */}
-      <section className="mt-6 sm:mt-8">
+      <section className="mt-gutter-lg">
         <form
           role="search"
           method="GET"
           action="/posts"
-          className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+          className="flex flex-col gap-gutter-sm lg:flex-row lg:items-center lg:justify-between"
         >
           <div className="relative w-full lg:flex-1">
             <label htmlFor="video-search" className="sr-only">
@@ -193,19 +178,19 @@ export default async function VideoLibraryPage(props: {
             </label>
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5f6368]"
+              className="pointer-events-none absolute left-gutter-md top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
             />
-            <input
+            <Input
               id="video-search"
               type="text"
               name="q"
               defaultValue={rawSearchQuery}
               placeholder="Search your videos..."
-              className="h-10 w-full rounded-lg border border-[#dee1e6] bg-white pl-10 pr-4 text-sm text-[#202124] placeholder:text-[#979797] focus:border-[#064e3b] focus:outline-none focus:ring-2 focus:ring-[#064e3b]/20"
+              className="h-touch-target pl-10 pr-gutter-md lg:h-control"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 lg:flex-nowrap">
+          <div className="flex flex-wrap items-center gap-gutter-sm lg:flex-nowrap">
             <div className="relative">
               <label htmlFor="status-filter" className="sr-only">
                 Filter by status
@@ -214,7 +199,7 @@ export default async function VideoLibraryPage(props: {
                 id="status-filter"
                 name="status"
                 defaultValue={statusFilter}
-                className="h-10 cursor-pointer appearance-none rounded-lg border border-[#dee1e6] bg-white py-2 pl-3.5 pr-8 text-sm font-medium text-[#202124] focus:border-[#064e3b] focus:outline-none focus:ring-2 focus:ring-[#064e3b]/20"
+                className="h-touch-target cursor-pointer appearance-none rounded-control border border-border-strong bg-surface-1 py-gutter-xs pl-gutter-md pr-gutter-xl text-body-md text-text transition-colors duration-state ease-state focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:h-control"
               >
                 <option value="all">All Statuses</option>
                 <option value="completed">Completed</option>
@@ -223,7 +208,7 @@ export default async function VideoLibraryPage(props: {
               </select>
               <ChevronDown
                 aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5f6368]"
+                className="pointer-events-none absolute right-gutter-sm top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
               />
             </div>
 
@@ -235,21 +220,21 @@ export default async function VideoLibraryPage(props: {
                 id="sort-order"
                 name="sort"
                 defaultValue={sortOrder}
-                className="h-10 cursor-pointer appearance-none rounded-lg border border-[#dee1e6] bg-white py-2 pl-3.5 pr-8 text-sm font-medium text-[#202124] focus:border-[#064e3b] focus:outline-none focus:ring-2 focus:ring-[#064e3b]/20"
+                className="h-touch-target cursor-pointer appearance-none rounded-control border border-border-strong bg-surface-1 py-gutter-xs pl-gutter-md pr-gutter-xl text-body-md text-text transition-colors duration-state ease-state focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:h-control"
               >
                 <option value="newest">Newest first</option>
                 <option value="oldest">Oldest first</option>
               </select>
               <ChevronDown
                 aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5f6368]"
+                className="pointer-events-none absolute right-gutter-sm top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
               />
             </div>
 
             <Button
               type="submit"
               variant="outline"
-              className="h-10 rounded-lg border-[#dee1e6] bg-white px-4 font-heading text-sm font-semibold text-[#064e3b] shadow-2xs hover:border-[#064e3b] hover:bg-[#ecfdf5] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+              className="h-touch-target lg:h-control"
             >
               Filter
             </Button>
@@ -258,7 +243,7 @@ export default async function VideoLibraryPage(props: {
               <Button
                 asChild
                 variant="ghost"
-                className="h-10 rounded-lg px-3 font-heading text-sm font-semibold text-[#5f6368] hover:bg-[#f8faf9] hover:text-[#064e3b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+                className="h-touch-target px-gutter-sm lg:h-control"
               >
                 <Link href="/posts">Reset</Link>
               </Button>
@@ -268,195 +253,180 @@ export default async function VideoLibraryPage(props: {
       </section>
 
       {/* Main Content Area */}
-      <section className="mt-6 sm:mt-8">
+      <section className="mt-gutter-lg">
         {workspaceError ? (
           <div
             role="alert"
-            className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700 shadow-sm sm:p-6"
+            className="flex items-start gap-gutter-sm rounded-card border border-error bg-error-container p-gutter-md text-body-md text-on-error-container shadow-e1 sm:p-gutter-lg"
           >
             <AlertTriangle
               aria-hidden="true"
               className="mt-0.5 h-5 w-5 shrink-0"
             />
             <div>
-              <h2 className="font-heading text-base font-bold text-red-700">
+              <h2 className="font-heading text-title-md font-semibold text-on-error-container">
                 Unable to load your video library
               </h2>
-              <p className="mt-1 text-sm text-red-700">
+              <p className="mt-gutter-xs text-body-md text-on-error-container">
                 Your video library is temporarily unavailable. Please try again
                 later.
               </p>
               <Link
                 href="/posts"
-                className="mt-3 inline-flex items-center rounded-md font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+                className="mt-gutter-md inline-flex min-h-touch-target items-center rounded-control text-label-lg font-semibold text-on-error-container underline underline-offset-4 transition-colors duration-state ease-state focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 Try again
               </Link>
             </div>
           </div>
         ) : workspaceItems.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#dee1e6] bg-white p-8 text-center shadow-sm sm:p-12">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ecfdf5] text-[#064e3b]">
-              <FileVideo
-                aria-hidden="true"
-                className="h-6 w-6 text-[#10b981]"
-              />
+          <div className="rounded-card border border-border bg-surface-1 p-gutter-xl text-center shadow-e1 sm:p-gutter-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-accent">
+              <FileVideo aria-hidden="true" className="h-6 w-6 text-accent" />
             </div>
-            <h2 className="mt-4 font-heading text-base font-bold text-[#064e3b]">
+            <h2 className="mt-gutter-md font-heading text-title-md font-semibold text-text">
               No videos in your library yet
             </h2>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-[#5f6368]">
+            <p className="mx-auto mt-gutter-xs max-w-sm text-body-md text-text-secondary">
               Upload your first video or audio file to start generating
               transcripts and summaries.
             </p>
-            <Button
-              asChild
-              className="mt-5 h-9 rounded-lg bg-[#064e3b] px-4 font-heading text-sm font-semibold text-white shadow-sm hover:bg-[#04382b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
-            >
+            <Button asChild className="mt-gutter-md min-h-touch-target">
               <Link href="/upload">Upload your first video</Link>
             </Button>
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#dee1e6] bg-white p-8 text-center shadow-sm sm:p-12">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ecfdf5] text-[#064e3b]">
-              <Search aria-hidden="true" className="h-6 w-6 text-[#10b981]" />
+          <div className="rounded-card border border-border bg-surface-1 p-gutter-xl text-center shadow-e1 sm:p-gutter-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-accent">
+              <Search aria-hidden="true" className="h-6 w-6 text-accent" />
             </div>
-            <h2 className="mt-4 font-heading text-base font-bold text-[#064e3b]">
+            <h2 className="mt-gutter-md font-heading text-title-md font-semibold text-text">
               No videos matched your filter
             </h2>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-[#5f6368]">
+            <p className="mx-auto mt-gutter-xs max-w-sm text-body-md text-text-secondary">
               Try adjusting your search terms or clearing your status filter.
             </p>
             <Button
               asChild
               variant="outline"
-              className="mt-5 h-9 rounded-lg border-[#dee1e6] bg-white px-4 font-heading text-sm font-semibold text-[#064e3b] shadow-2xs hover:border-[#064e3b] hover:bg-[#ecfdf5] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+              className="mt-gutter-md min-h-touch-target"
             >
               <Link href="/posts">Reset filters</Link>
             </Button>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-[#dee1e6] bg-white shadow-sm">
-            <div
-              aria-hidden="true"
-              className="hidden border-b border-[#dee1e6] bg-[#f8faf9] px-6 py-3 text-xs font-semibold text-[#5f6368] lg:flex lg:items-center lg:gap-4"
-            >
-              <span className="min-w-0 flex-1">Video Name</span>
-              <span className="w-32 shrink-0 text-center">Status</span>
-              <span className="w-32 shrink-0 text-right">Action</span>
-            </div>
-            <ul className="divide-y divide-[#dee1e6]">
-              {filteredItems.map((item) => {
-                const statusLabel =
-                  statusLabels[item.status] ?? "Unknown status";
-                const isValidPostId =
-                  typeof item.post_id === "string" &&
-                  postIdPattern.test(item.post_id);
+          <ul className="grid grid-cols-1 items-stretch gap-gutter-lg md:grid-cols-2 lg:grid-cols-3">
+            {filteredItems.map((item) => {
+              const statusLabel = statusLabels[item.status] ?? "Unknown status";
+              const isValidPostId =
+                typeof item.post_id === "string" &&
+                postIdPattern.test(item.post_id);
 
-                // Determine workspace navigation target
-                const resultHref =
-                  item.status === "completed" && isValidPostId && item.post_id
-                    ? `/posts/${item.post_id}`
-                    : item.status === "transcribed" || Boolean(item.transcript)
-                      ? `/videos/${item.id}`
-                      : null;
+              // Determine workspace navigation target
+              const resultHref =
+                item.status === "completed" && isValidPostId && item.post_id
+                  ? `/posts/${item.post_id}`
+                  : item.status === "transcribed" || Boolean(item.transcript)
+                    ? `/videos/${item.id}`
+                    : null;
 
-                const isCompleted =
-                  item.status === "completed" || item.status === "transcribed";
-                const isProcessing =
-                  item.status === "processing" || item.status === "uploaded";
-                const isFailed = item.status === "failed";
+              const isCompleted =
+                item.status === "completed" || item.status === "transcribed";
+              const isProcessing =
+                item.status === "processing" || item.status === "uploaded";
+              const isFailed = item.status === "failed";
 
-                const fileSize = formatFileSize(item.file_size);
-                const fileType = formatFileType(item.file_type, item.file_name);
-                const uploadDate = new Date(
-                  item.created_at,
-                ).toLocaleDateString();
-                const metaParts = [uploadDate, fileType, fileSize].filter(
-                  Boolean,
-                );
-                const isYouTubeItem =
-                  item.file_type === "video/youtube" ||
-                  Boolean(item.youtube_video_id);
+              const fileSize = formatFileSize(item.file_size);
+              const fileType = formatFileType(item.file_type, item.file_name);
+              const uploadDate = new Date(item.created_at).toLocaleDateString();
+              const metaParts = [uploadDate, fileType, fileSize].filter(
+                Boolean,
+              );
+              const isYouTubeItem =
+                item.file_type === "video/youtube" ||
+                Boolean(item.youtube_video_id);
 
-                const statusTile = (
-                  <div
-                    aria-hidden="true"
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${getStatusTileClasses(
-                      item.status,
-                    )}`}
-                  >
+              const mediaPlaceholder = (
+                <div
+                  aria-hidden="true"
+                  className="flex h-full w-full items-center justify-center bg-surface-sunken text-text-muted"
+                >
+                  <div className="flex h-12 w-12 items-center justify-center rounded-control border border-border bg-surface-2">
                     {isCompleted ? (
-                      <Play className="ml-0.5 h-4 w-4 fill-[#064e3b] text-[#064e3b]" />
+                      <Play className="ml-0.5 h-5 w-5 fill-current" />
                     ) : isProcessing ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2 className="h-5 w-5 animate-spin" />
                     ) : isFailed ? (
-                      <AlertTriangle className="h-4 w-4" />
+                      <AlertTriangle className="h-5 w-5" />
                     ) : (
-                      <Clock3 className="h-4 w-4" />
+                      <Clock3 className="h-5 w-5" />
                     )}
                   </div>
-                );
+                </div>
+              );
 
-                return (
-                  <li
-                    key={item.id}
-                    className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[#f8faf9] focus-within:bg-[#f8faf9] sm:px-6 lg:flex-row lg:items-center lg:gap-4"
-                  >
-                    {/* Status Icon, Title, Metadata, and Error Description */}
-                    <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                      {isYouTubeItem ? (
-                        <VideoThumbnail
-                          youtubeVideoId={item.youtube_video_id}
-                          fileUrl={item.file_url}
-                          alt=""
-                          className="h-10 w-10 shrink-0 rounded-lg object-cover"
-                          fallback={statusTile}
-                        />
-                      ) : (
-                        statusTile
-                      )}
+              return (
+                <li
+                  key={item.id}
+                  className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface-1 shadow-e1"
+                >
+                  <div className="aspect-video shrink-0 overflow-hidden border-b border-divider bg-surface-sunken">
+                    {isYouTubeItem ? (
+                      <VideoThumbnail
+                        youtubeVideoId={item.youtube_video_id}
+                        fileUrl={item.file_url}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        fallback={mediaPlaceholder}
+                      />
+                    ) : (
+                      mediaPlaceholder
+                    )}
+                  </div>
 
-                      <div className="min-w-0 flex-1">
-                        <span
-                          className="block truncate text-sm font-semibold text-[#202124]"
-                          title={item.file_name}
-                        >
-                          {item.file_name}
-                        </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-gutter-md p-gutter-md">
+                    {/* Title, Metadata, and Error Description */}
+                    <div className="min-w-0 flex-1">
+                      <span
+                        className="block truncate font-heading text-title-md font-semibold text-text"
+                        title={item.file_name}
+                      >
+                        {item.file_name}
+                      </span>
 
-                        <p className="mt-0.5 text-xs text-[#5f6368]">
-                          {metaParts.join(" • ")}
+                      <p className="mt-gutter-xs text-body-sm text-text-muted">
+                        {metaParts.join(" • ")}
+                      </p>
+
+                      {isFailed && item.error_message && (
+                        <p className="mt-gutter-sm break-words text-body-sm font-medium text-error">
+                          {item.error_message}
                         </p>
-
-                        {isFailed && item.error_message && (
-                          <p className="mt-1 text-xs font-medium text-red-600">
-                            {item.error_message}
-                          </p>
-                        )}
-                      </div>
+                      )}
                     </div>
 
                     {/* Status Badge & Action Controls */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 lg:flex-nowrap lg:gap-4">
-                      <div className="flex lg:w-32 lg:shrink-0 lg:justify-center">
+                    <div className="flex flex-col gap-gutter-sm">
+                      <div>
                         <Badge
                           variant="outline"
-                          className={`w-fit text-xs font-semibold ${getStatusClasses(
-                            item.status,
-                          )}`}
+                          className={`w-fit ${getStatusClasses(item.status)}`}
                         >
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+                          />
                           {statusLabel}
                         </Badge>
                       </div>
 
-                      <div className="flex lg:w-32 lg:shrink-0 lg:justify-end">
+                      <div>
                         {resultHref ? (
                           <Button
                             asChild
                             size="sm"
-                            variant="outline"
-                            className="h-9 rounded-lg border-[#dee1e6] bg-white px-3.5 font-heading text-xs font-semibold text-[#064e3b] shadow-2xs hover:border-[#064e3b] hover:bg-[#ecfdf5] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2"
+                            variant="secondary"
+                            className="min-h-touch-target w-full"
                           >
                             <Link
                               href={resultHref}
@@ -466,44 +436,48 @@ export default async function VideoLibraryPage(props: {
                             </Link>
                           </Button>
                         ) : isProcessing ? (
-                          <button
-                            disabled
+                          <Button
                             type="button"
-                            className="h-9 cursor-not-allowed rounded-lg border border-[#dee1e6] bg-[#f8faf9] px-3.5 font-heading text-xs font-medium text-[#979797]"
+                            size="sm"
+                            variant="secondary"
+                            disabled
+                            className="min-h-touch-target w-full"
                           >
                             Wait
-                          </button>
+                          </Button>
                         ) : isFailed ? (
                           <Button
                             asChild
                             size="sm"
                             variant="outline"
-                            className="h-9 rounded-lg border-red-200 bg-white px-3.5 font-heading text-xs font-semibold text-red-700 shadow-2xs hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+                            className="min-h-touch-target w-full"
                           >
                             <Link href="/upload">Upload again</Link>
                           </Button>
                         ) : (
-                          <button
-                            disabled
+                          <Button
                             type="button"
-                            className="h-9 cursor-not-allowed rounded-lg border border-[#dee1e6] bg-[#f8faf9] px-3.5 font-heading text-xs font-medium text-[#979797]"
+                            size="sm"
+                            variant="secondary"
+                            disabled
+                            className="min-h-touch-target w-full"
                           >
                             Not ready
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
 
       {/* Summary Footer Bar */}
       {!workspaceError && workspaceItems.length > 0 && (
-        <div className="mt-6 border-t border-[#dee1e6] pt-4 text-xs text-[#5f6368]">
+        <div className="mt-gutter-lg border-t border-divider pt-gutter-md text-body-sm text-text-secondary">
           <p>
             Showing {filteredItems.length} of {workspaceItems.length}{" "}
             {workspaceItems.length === 1 ? "video" : "videos"}

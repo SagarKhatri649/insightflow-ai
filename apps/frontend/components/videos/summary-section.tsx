@@ -139,7 +139,7 @@ export default function SummarySection({
           role="region"
           aria-label="Summary content"
           tabIndex={0}
-          className="min-h-0 max-h-[min(65vh,44rem)] overflow-y-auto rounded-card border border-border bg-surface-2 p-gutter-md text-body-lg text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:p-gutter-lg"
+          className="min-w-0 rounded-card border border-border bg-surface-2 p-gutter-md text-body-lg text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:p-gutter-lg"
         >
           <div className="sm:max-w-[75ch]">
             <MarkdownContent

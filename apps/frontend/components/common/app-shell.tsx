@@ -140,7 +140,7 @@ export default function AppShell({
       <aside
         id="app-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-sidebar flex-col border-r border-border bg-surface-1 shadow-e3 transition-[transform,visibility] duration-panel ease-panel lg:static lg:translate-x-0 lg:shadow-none",
+          "fixed inset-y-0 left-0 z-40 flex w-sidebar flex-col border-r border-border bg-canvas shadow-e3 transition-[transform,visibility] duration-panel ease-panel lg:static lg:translate-x-0 lg:shadow-none",
           isMenuOpen
             ? "translate-x-0"
             : "-translate-x-full invisible lg:visible",
@@ -194,7 +194,7 @@ export default function AppShell({
                 className={cn(
                   "flex min-h-touch-target items-center gap-gutter-sm rounded-control border px-gutter-md py-gutter-sm text-label-lg transition-colors duration-state ease-state focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
                   isActive
-                    ? "border-border bg-surface-3 text-accent"
+                    ? "border-accent-subtle bg-accent-subtle text-on-accent-subtle"
                     : "border-transparent text-text-secondary hover:bg-surface-2 hover:text-text",
                 )}
               >
@@ -217,7 +217,7 @@ export default function AppShell({
               }
               aria-expanded={isMenuOpen}
               aria-controls="app-sidebar"
-              className="flex min-h-touch-target min-w-touch-target shrink-0 items-center justify-center rounded-control border border-border bg-surface-2 text-text-secondary transition-colors duration-state ease-state hover:bg-surface-3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:hidden"
+              className="flex min-h-touch-target min-w-touch-target shrink-0 items-center justify-center rounded-control border border-border-strong bg-surface-1 text-text-secondary transition-colors duration-state ease-state hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:hidden"
               onClick={() => setIsMenuOpen((open) => !open)}
             >
               <Menu aria-hidden="true" className="h-5 w-5" />
@@ -253,7 +253,7 @@ export default function AppShell({
                 },
                 elements: {
                   userButtonTrigger:
-                    "min-h-touch-target min-w-touch-target rounded-full border border-border bg-surface-2 hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                    "min-h-touch-target min-w-touch-target rounded-full border border-border-strong bg-surface-1 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
                   userButtonAvatarBox: "size-8",
                   userButtonPopoverCard:
                     "border border-border bg-surface-1 text-text shadow-e2",

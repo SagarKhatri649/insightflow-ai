@@ -10,9 +10,10 @@ export default function ManageAccountButton() {
   return (
     <Button
       type="button"
+      variant="secondary"
       onClick={() => openUserProfile()}
       aria-haspopup="dialog"
-      className="h-10 w-full rounded-lg bg-[#064e3b] px-4 font-heading text-sm font-semibold text-white shadow-sm hover:bg-[#04382b] focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 sm:w-auto"
+      className="min-h-touch-target w-full sm:min-h-control sm:w-auto"
     >
       <Settings2 aria-hidden="true" className="h-4 w-4" />
       Manage account

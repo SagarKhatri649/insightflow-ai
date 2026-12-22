@@ -81,7 +81,7 @@ export default function TimestampsSection({
               rel="noopener noreferrer"
               className="group flex min-h-touch-target items-center gap-gutter-sm rounded-control border border-transparent px-gutter-sm py-gutter-sm transition-colors duration-state ease-state hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
-              <span className="shrink-0 font-mono text-mono-sm font-medium tabular-nums text-text-muted transition-colors group-hover:text-accent">
+              <span className="shrink-0 font-mono text-mono-sm font-medium tabular-nums text-text-secondary transition-colors group-hover:text-accent">
                 {formatTimestamp(topic.startMs)}
               </span>
               <span className="min-w-0 flex-1 text-body-sm text-text-secondary transition-colors group-hover:text-text">
@@ -89,7 +89,7 @@ export default function TimestampsSection({
               </span>
               <ExternalLink
                 aria-hidden="true"
-                className="h-3.5 w-3.5 shrink-0 text-text-muted transition-colors group-hover:text-accent"
+                className="h-3.5 w-3.5 shrink-0 text-text-secondary transition-colors group-hover:text-accent"
               />
               <span className="sr-only"> (opens in a new tab)</span>
             </a>

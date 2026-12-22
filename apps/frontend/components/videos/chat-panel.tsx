@@ -390,7 +390,7 @@ export default function ChatPanel({
                 {messages.map((message, index) =>
                   message.role === "user" ? (
                     <div key={index} className="flex justify-end">
-                      <div className="max-w-[85%] rounded-card bg-surface-3 px-gutter-md py-gutter-sm text-text sm:max-w-[75%]">
+                      <div className="max-w-[85%] rounded-card bg-surface-2 px-gutter-md py-gutter-sm text-text sm:max-w-[75%]">
                         <ChatMessageBody message={message} />
                       </div>
                     </div>
@@ -523,7 +523,7 @@ export default function ChatPanel({
 
           {/* Unsaved-answer notice (non-blocking) */}
           {unsavedNotice && (
-            <p className="mt-gutter-sm rounded-card bg-warning-container px-gutter-md py-gutter-sm text-body-sm text-on-warning-container">
+            <p className="mx-gutter-md mt-gutter-sm rounded-card bg-warning-container px-gutter-md py-gutter-sm text-body-sm text-on-warning-container">
               {unsavedNotice}
             </p>
           )}
@@ -532,7 +532,7 @@ export default function ChatPanel({
           {submitError && (
             <p
               role="alert"
-              className="mt-gutter-sm flex items-start gap-gutter-sm rounded-card bg-error-container px-gutter-md py-gutter-sm text-body-sm text-on-error-container"
+              className="mx-gutter-md mt-gutter-sm flex items-start gap-gutter-sm rounded-card bg-error-container px-gutter-md py-gutter-sm text-body-sm text-on-error-container"
             >
               <AlertCircle
                 aria-hidden="true"
@@ -549,7 +549,7 @@ export default function ChatPanel({
             <label htmlFor="chat-question-input" className="sr-only">
               Ask a question about the transcript
             </label>
-            <div className="flex items-end gap-gutter-sm rounded-control border border-border-strong bg-surface-2 p-gutter-sm transition-colors duration-state ease-state focus-within:border-accent">
+            <div className="flex items-end gap-gutter-sm rounded-control border border-border-strong bg-surface-1 p-gutter-sm transition-colors duration-state ease-state focus-within:border-accent">
               <textarea
                 id="chat-question-input"
                 ref={questionInputRef}
@@ -559,22 +559,23 @@ export default function ChatPanel({
                 placeholder="Ask a question about the transcript…"
                 rows={3}
                 disabled={isSubmitting}
-                className="min-w-0 flex-1 resize-none border-0 bg-transparent p-gutter-xs text-body-md text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-w-0 flex-1 resize-none border-0 bg-transparent p-gutter-xs text-body-md text-text placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
               />
               <Button
                 type="button"
                 variant="default"
-                size="default"
+                size="icon"
                 onClick={handleSubmit}
                 disabled={!canSubmit}
-                className="ml-auto shrink-0"
+                aria-label={isSubmitting ? "Sending question" : "Send question"}
+                aria-busy={isSubmitting}
+                className="ml-auto min-h-touch-target min-w-touch-target shrink-0 sm:min-h-9 sm:min-w-9"
               >
                 {isSubmitting ? (
                   <Loader2 aria-hidden="true" className="size-4 animate-spin" />
                 ) : (
                   <SendHorizontal aria-hidden="true" className="size-4" />
                 )}
-                {isSubmitting ? "Sending…" : "Send"}
               </Button>
             </div>
             <div className="mt-gutter-xs flex justify-end">

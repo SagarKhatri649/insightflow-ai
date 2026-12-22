@@ -12,11 +12,11 @@ const badgeVariants = cva(
         default:
           "border-transparent bg-accent-subtle text-on-accent-subtle [a&]:hover:bg-surface-3 [a&]:hover:text-text",
         secondary:
-          "border-transparent bg-surface-2 text-text-secondary [a&]:hover:bg-surface-3 [a&]:hover:text-text",
+          "border-transparent bg-surface-1 text-text-secondary [a&]:hover:bg-surface-2 [a&]:hover:text-text",
         destructive:
           "border-transparent bg-error-container text-on-error-container",
         outline:
-          "border-border bg-transparent text-text-secondary [a&]:hover:bg-surface-2 [a&]:hover:text-text",
+          "border-border-strong bg-transparent text-text-secondary [a&]:hover:bg-surface-2 [a&]:hover:text-text",
       },
     },
     defaultVariants: {

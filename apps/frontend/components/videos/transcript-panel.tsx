@@ -64,6 +64,47 @@ function buildHighlight(
   return { nodes, matchCount };
 }
 
+const PARAGRAPH_TARGET_CHARS = 520;
+
+// Preserve explicit line/paragraph breaks and group long single-block
+// transcripts into readable paragraphs without changing any words. Copy and
+// download still use the original transcript string.
+function splitTranscriptIntoParagraphs(transcript: string): string[] {
+  const blocks = transcript
+    .split(/\n\s*\n+/)
+    .flatMap((block) => block.split(/\n+/))
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (blocks.length === 0) return [];
+
+  return blocks.flatMap((block) => {
+    if (block.length <= PARAGRAPH_TARGET_CHARS) return [block];
+
+    const sentences = block.match(/[^.!?。！？]+[.!?。！？]*\s*/g) ?? [block];
+    const paragraphs: string[] = [];
+    let current = "";
+
+    for (const sentence of sentences) {
+      if (
+        current &&
+        current.trim().length + sentence.trim().length > PARAGRAPH_TARGET_CHARS
+      ) {
+        paragraphs.push(current.trim());
+        current = sentence;
+      } else {
+        current += sentence;
+      }
+    }
+
+    if (current.trim()) {
+      paragraphs.push(current.trim());
+    }
+
+    return paragraphs;
+  });
+}
+
 export default function TranscriptPanel({
   transcript,
   fileName,
@@ -73,10 +114,23 @@ export default function TranscriptPanel({
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const trimmedQuery = query.trim();
-  const highlight = useMemo(
-    () => buildHighlight(transcript, trimmedQuery),
-    [transcript, trimmedQuery],
+  const paragraphs = useMemo(
+    () => splitTranscriptIntoParagraphs(transcript),
+    [transcript],
   );
+  const highlight = useMemo(() => {
+    if (!trimmedQuery) return null;
+
+    let matchCount = 0;
+    const paragraphNodes = paragraphs.map((paragraph) => {
+      const result = buildHighlight(paragraph, trimmedQuery);
+      if (!result) return paragraph;
+      matchCount += result.matchCount;
+      return result.nodes;
+    });
+
+    return { paragraphNodes, matchCount };
+  }, [paragraphs, trimmedQuery]);
 
   const wordCount = transcript.trim().split(/\s+/).length;
 
@@ -116,7 +170,10 @@ export default function TranscriptPanel({
   };
 
   return (
-    <section aria-labelledby="transcript-heading" className="min-w-0">
+    <section
+      aria-labelledby="transcript-heading"
+      className="flex min-w-0 flex-col gap-gutter-md"
+    >
       {/* Header: title, counts, actions and search */}
       <div className="flex flex-col gap-gutter-md border-b border-divider pb-gutter-md">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -201,10 +258,17 @@ export default function TranscriptPanel({
         role="region"
         aria-label="Transcript content"
         tabIndex={0}
-        className="min-h-0 min-w-0 max-h-[min(65vh,44rem)] overflow-y-auto whitespace-pre-wrap break-words rounded-card border border-border bg-surface-2 p-gutter-md text-body-md text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:p-gutter-lg"
+        className="min-w-0 rounded-card border border-border bg-surface-2 p-gutter-md text-body-lg leading-relaxed text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:p-gutter-lg"
       >
-        <div className="sm:max-w-[75ch]">
-          {highlight ? highlight.nodes : transcript}
+        <div className="space-y-gutter-md sm:max-w-[75ch]">
+          {paragraphs.map((paragraph, index) => (
+            <p
+              key={index}
+              className="whitespace-pre-wrap break-words text-pretty"
+            >
+              {highlight ? highlight.paragraphNodes[index] : paragraph}
+            </p>
+          ))}
         </div>
       </div>
     </section>

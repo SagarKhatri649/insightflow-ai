@@ -80,10 +80,10 @@ function getStatusClasses(status: string) {
   }
 
   if (status === "processing" || status === "uploaded") {
-    return "border-transparent bg-warning-container text-on-warning-container";
+    return "border-transparent bg-surface-2 text-accent";
   }
 
-  return "border-border bg-surface-2 text-text-secondary";
+  return "border-border bg-surface-1 text-text-secondary";
 }
 
 function StatusMessage({ item }: { item: WorkspaceItem }) {

@@ -15,18 +15,18 @@
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
     "Courier New", monospace;
 
-  /* InsightFlow 2.0 approved palette */
-  --color-canvas: #0E1511;
-  --color-surface-sunken: #09100C;
-  --color-surface-1: #161D19;
-  --color-surface-2: #1A211D;
-  --color-surface-3: #242C27;
-  --color-surface-4: #2F3632;
-  --color-surface-bright: #343B36;
+  /* InsightFlow 2.0 near-black palette */
+  --color-canvas: #09090C;
+  --color-surface-sunken: #09090C;
+  --color-surface-1: #131316;
+  --color-surface-2: #16161A;
+  --color-surface-3: #1C1C21;
+  --color-surface-4: #1F1F24;
+  --color-surface-bright: #25252B;
 
-  --color-text: #DDE4DD;
-  --color-text-secondary: #BBCABF;
-  --color-text-muted: #86948A;
+  --color-text: #F5F5F7;
+  --color-text-secondary: rgba(255, 255, 255, 0.65);
+  --color-text-muted: rgba(255, 255, 255, 0.45);
 
   --color-accent: #4EDEA3;
   --color-accent-solid: #10B981;
@@ -47,10 +47,10 @@
   --color-on-error-container: #FFDAD6;
 
   /* Decorative only; never an interactive control boundary */
-  --color-border: #3C4A42;
-  /* Interactive controls only where it meets 3:1 (canvas/sunken/surface-1..3) */
-  --color-border-strong: #6A7F72;
-  --color-divider: rgb(60 74 66 / 0.6);
+  --color-border: rgba(255, 255, 255, 0.1);
+  /* Interactive controls only where it meets 3:1 */
+  --color-border-strong: #8F9098;
+  --color-divider: rgba(255, 255, 255, 0.08);
   --color-focus: #4EDEA3;
   --color-selection-bg: #10B981;
   --color-selection-text: #002B1B;
@@ -67,7 +67,7 @@
   --color-secondary: var(--color-surface-3);
   --color-secondary-foreground: var(--color-text);
   --color-muted: var(--color-surface-2);
-  --color-muted-foreground: var(--color-text-muted);
+  --color-muted-foreground: var(--color-text-secondary);
   --color-accent-foreground: var(--color-on-accent);
   --color-destructive: var(--color-error-container);
   --color-destructive-foreground: var(--color-on-error-container);
@@ -235,49 +235,49 @@
     stay valid. The approved @theme tokens above are the source of truth.
   */
   :root {
-    --background: #0E1511;
-    --foreground: #DDE4DD;
-    --card: #161D19;
-    --card-foreground: #DDE4DD;
-    --popover: #2F3632;
-    --popover-foreground: #DDE4DD;
-    --primary: #10B981;
-    --primary-foreground: #002B1B;
-    --secondary: #242C27;
-    --secondary-foreground: #DDE4DD;
-    --muted: #1A211D;
-    --muted-foreground: #86948A;
-    --accent: #4EDEA3;
-    --accent-foreground: #002B1B;
-    --destructive: #93000A;
-    --destructive-foreground: #FFDAD6;
-    --border: #3C4A42;
-    --input: #6A7F72;
-    --ring: #4EDEA3;
+    --background: var(--color-canvas);
+    --foreground: var(--color-text);
+    --card: var(--color-surface-1);
+    --card-foreground: var(--color-text);
+    --popover: var(--color-surface-4);
+    --popover-foreground: var(--color-text);
+    --primary: var(--color-accent-solid);
+    --primary-foreground: var(--color-on-accent);
+    --secondary: var(--color-surface-3);
+    --secondary-foreground: var(--color-text);
+    --muted: var(--color-surface-2);
+    --muted-foreground: var(--color-text-secondary);
+    --accent: var(--color-accent-subtle);
+    --accent-foreground: var(--color-on-accent-subtle);
+    --destructive: var(--color-error-container);
+    --destructive-foreground: var(--color-on-error-container);
+    --border: var(--color-border);
+    --input: var(--color-border-strong);
+    --ring: var(--color-focus);
     --radius: 0.5rem;
   }
 
   /* Migration alias only: the palette is dark at :root and never needs .dark. */
   .dark {
-    --background: #0E1511;
-    --foreground: #DDE4DD;
-    --card: #161D19;
-    --card-foreground: #DDE4DD;
-    --popover: #2F3632;
-    --popover-foreground: #DDE4DD;
-    --primary: #10B981;
-    --primary-foreground: #002B1B;
-    --secondary: #242C27;
-    --secondary-foreground: #DDE4DD;
-    --muted: #1A211D;
-    --muted-foreground: #86948A;
-    --accent: #4EDEA3;
-    --accent-foreground: #002B1B;
-    --destructive: #93000A;
-    --destructive-foreground: #FFDAD6;
-    --border: #3C4A42;
-    --input: #6A7F72;
-    --ring: #4EDEA3;
+    --background: var(--color-canvas);
+    --foreground: var(--color-text);
+    --card: var(--color-surface-1);
+    --card-foreground: var(--color-text);
+    --popover: var(--color-surface-4);
+    --popover-foreground: var(--color-text);
+    --primary: var(--color-accent-solid);
+    --primary-foreground: var(--color-on-accent);
+    --secondary: var(--color-surface-3);
+    --secondary-foreground: var(--color-text);
+    --muted: var(--color-surface-2);
+    --muted-foreground: var(--color-text-secondary);
+    --accent: var(--color-accent-subtle);
+    --accent-foreground: var(--color-on-accent-subtle);
+    --destructive: var(--color-error-container);
+    --destructive-foreground: var(--color-on-error-container);
+    --border: var(--color-border);
+    --input: var(--color-border-strong);
+    --ring: var(--color-focus);
     --radius: 0.5rem;
   }
 
@@ -351,7 +351,7 @@
   }
 
   .markdown-content a {
-    @apply text-blue-600 hover:underline;
+    @apply text-accent hover:underline;
   }
 }
 

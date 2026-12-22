@@ -3,7 +3,7 @@ import YouTubeUrlForm from "@/components/upload/youtube-url-form";
 
 export default function UploadPage() {
   return (
-    <section id="upload-hero" className="w-full bg-white">
+    <section id="upload-hero" className="w-full bg-canvas">
       <UploadForm
         cardHeader={
           <>
@@ -20,11 +20,11 @@ export default function UploadPage() {
               aria-label="or"
               className="relative my-6 flex items-center justify-center"
             >
-              <div className="w-full border-t border-[#dee1e6]" />
-              <span className="bg-white px-3 text-xs font-medium text-[#5f6368]">
+              <div className="w-full border-t border-divider" />
+              <span className="bg-surface-1 px-3 text-xs font-medium text-text-muted">
                 or
               </span>
-              <div className="w-full border-t border-[#dee1e6]" />
+              <div className="w-full border-t border-divider" />
             </div>
           </>
         }
