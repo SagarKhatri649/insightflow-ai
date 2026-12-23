@@ -10,28 +10,29 @@ const audiences = [
 
 export default function WhoItsForSection() {
   return (
-    <section className="border-b border-[#f1f3f5] bg-[#f8faf9] py-16 md:py-20">
-      <div className="mx-auto max-w-6xl px-6 lg:px-8">
-        <div className="mb-10 max-w-2xl">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#064e3b]">
+    <section className="border-t border-white/10 bg-landing-bg py-section-y">
+      <div className="mx-auto max-w-6xl px-page-margin">
+        <div className="mx-auto mb-gutter-2xl flex max-w-2xl flex-col gap-gutter-sm text-center">
+          <p className="text-label-md font-semibold tracking-wider text-accent uppercase">
             Who it&apos;s for
           </p>
-          <h2 className="text-balance text-2xl font-bold tracking-tight text-[#202124] md:text-3xl lg:text-[32px]">
+          <h2 className="text-balance font-heading text-display-lg-mobile font-semibold text-landing-text md:text-display-lg">
             Built for anyone learning from video.
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 items-stretch gap-gutter-lg sm:grid-cols-3 lg:grid-cols-5">
           {audiences.map(({ Icon, label }) => (
             <div
               key={label}
-              className="flex items-center justify-center gap-2 rounded-xl border border-[#dee1e6] bg-white px-3 py-4 font-heading text-sm font-semibold text-[#202124] transition-[border-color,box-shadow] duration-200 last:col-span-2 hover:border-[#10b981]/60 hover:shadow-sm sm:last:col-span-1 md:text-base"
+              className="flex h-full flex-col gap-gutter-sm rounded-panel border border-white/10 bg-landing-surface p-gutter-lg last:col-span-2 sm:last:col-span-1"
             >
-              <Icon
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-[#064e3b]"
-              />
-              <span>{label}</span>
+              <div className="flex h-9 w-9 items-center justify-center rounded-control border border-white/10 bg-landing-surface-elevated text-accent">
+                <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              </div>
+              <h3 className="font-heading text-headline-md text-landing-text">
+                {label}
+              </h3>
             </div>
           ))}
         </div>

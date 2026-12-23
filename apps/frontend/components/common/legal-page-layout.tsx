@@ -16,23 +16,23 @@ export default function LegalPageLayout({
   children,
 }: LegalPageLayoutProps) {
   return (
-    <main className="bg-white px-6 py-14 text-[#3c4043] sm:py-20 lg:py-24">
-      <div className="mx-auto max-w-4xl">
-        <header className="border-b border-[#dee1e6] pb-10 sm:pb-12">
-          <p className="mb-5 text-xs font-bold uppercase tracking-[0.2em] text-[#064e3b]">
+    <main className="bg-landing-bg px-page-margin py-section-y text-landing-text">
+      <div className="mx-auto max-w-3xl">
+        <header className="border-b border-white/10 pb-gutter-2xl">
+          <p className="mb-gutter-md text-label-md font-semibold uppercase tracking-wider text-accent">
             {eyebrow}
           </p>
-          <h1 className="mb-6 text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-[#064e3b] sm:text-5xl lg:text-[56px]">
+          <h1 className="mb-gutter-md text-balance font-heading text-display-lg-mobile font-semibold text-landing-text md:text-display-lg">
             {title}
           </h1>
-          <p className="max-w-2xl text-base leading-7 text-[#5f6368] sm:text-lg sm:leading-8">
+          <p className="max-w-2xl text-body-lg leading-7 text-landing-text-secondary">
             {description}
           </p>
-          <p className="mt-6 text-xs font-semibold uppercase tracking-[0.12em] text-[#979797]">
+          <p className="mt-gutter-md text-label-sm font-semibold uppercase tracking-wider text-landing-text-secondary">
             Last updated · {updated}
           </p>
         </header>
-        <div className="mt-10 max-w-3xl text-[15px] leading-7 text-[#3c4043] sm:mt-12 sm:text-base sm:leading-8 [&_a]:font-semibold [&_a]:text-[#064e3b] [&_a]:underline [&_a]:underline-offset-4 [&_a]:transition-colors [&_a]:duration-200 [&_a:hover]:text-[#10b981] [&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:leading-7 [&_h2]:tracking-[-0.01em] [&_h2]:text-[#064e3b] [&_h2:first-child]:mt-0 [&_li]:pl-2 [&_li]:leading-7 [&_li]:marker:text-[#10b981] [&_ol]:my-5 [&_ol]:space-y-2 [&_ul]:my-5 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6">
+        <div className="mt-gutter-2xl max-w-3xl text-body-lg leading-7 text-landing-text-secondary [&_h2]:mb-gutter-sm [&_h2]:mt-gutter-xl [&_h2]:font-heading [&_h2]:text-headline-lg [&_h2]:font-semibold [&_h2]:text-landing-text [&_h2:first-child]:mt-0 [&_li]:pl-gutter-xs [&_li]:leading-7 [&_li]:marker:text-accent [&_ol]:my-gutter-md [&_ol]:list-decimal [&_ol]:space-y-gutter-xs [&_ol]:pl-gutter-lg [&_p_a]:font-semibold [&_p_a]:text-accent [&_p_a]:underline [&_p_a]:underline-offset-4 [&_p_a]:transition-colors [&_p_a]:duration-state [&_p_a]:ease-state [&_p_a:hover]:text-landing-text [&_p_a:focus-visible]:outline-2 [&_p_a:focus-visible]:outline-offset-2 [&_p_a:focus-visible]:outline-focus [&_ul]:my-gutter-md [&_ul]:list-disc [&_ul]:space-y-gutter-xs [&_ul]:pl-gutter-lg">
           {children}
         </div>
       </div>

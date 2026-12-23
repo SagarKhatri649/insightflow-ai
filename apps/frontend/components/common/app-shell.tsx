@@ -245,6 +245,7 @@ export default function AppShell({
                   colorPrimary: "var(--color-accent-solid)",
                   colorPrimaryForeground: "var(--color-on-accent)",
                   colorForeground: "var(--color-text)",
+                  colorNeutral: "var(--color-text)",
                   colorMuted: "var(--color-surface-2)",
                   colorMutedForeground: "var(--color-text-secondary)",
                   colorBackground: "var(--color-surface-1)",

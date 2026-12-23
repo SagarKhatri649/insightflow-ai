@@ -150,6 +150,48 @@
   --duration-panel: 200ms;
   --ease-state: ease-out;
   --ease-panel: cubic-bezier(0.2, 0, 0, 1);
+
+  /*
+    Landing 2.0 tokens from the approved landing reference.
+    Scoped to the public landing hero; DESIGN.md update is a separate step.
+  */
+  --color-landing-bg: #0b0d10;
+  --color-landing-surface: #12161b;
+  --color-landing-surface-high: #171d22;
+  --color-landing-surface-elevated: #1b2329;
+  --color-landing-text: #f3f5f4;
+  --color-landing-text-secondary: #a4aea9;
+  --color-landing-text-muted: #77827c;
+
+  --text-display-xl: 56px;
+  --text-display-xl--line-height: 62px;
+  --text-display-xl--font-weight: 600;
+  --text-display-xl--letter-spacing: -1.2px;
+  --text-display-xl-mobile: 36px;
+  --text-display-xl-mobile--line-height: 42px;
+  --text-display-xl-mobile--font-weight: 600;
+  --text-display-xl-mobile--letter-spacing: -0.8px;
+
+  --text-display-lg: 40px;
+  --text-display-lg--line-height: 48px;
+  --text-display-lg--font-weight: 600;
+  --text-display-lg--letter-spacing: -0.8px;
+  --text-display-lg-mobile: 28px;
+  --text-display-lg-mobile--line-height: 34px;
+  --text-display-lg-mobile--font-weight: 600;
+  --text-display-lg-mobile--letter-spacing: -0.5px;
+
+  --text-display-md: 30px;
+  --text-display-md--line-height: 38px;
+  --text-display-md--font-weight: 600;
+  --text-display-md--letter-spacing: -0.5px;
+  --text-display-md-mobile: 24px;
+  --text-display-md-mobile--line-height: 30px;
+  --text-display-md-mobile--font-weight: 600;
+  --text-display-md-mobile--letter-spacing: -0.3px;
+
+  --spacing-section-y: 80px;
+  --spacing-section-y-lg: 112px;
 }
 
 /*
