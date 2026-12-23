@@ -65,7 +65,7 @@ const faqs: FaqItem[] = [
         information, please read our{" "}
         <Link
           href="/privacy"
-          className="font-semibold text-[#064e3b] underline underline-offset-4 transition-colors duration-200 hover:text-[#10b981]"
+          className="font-semibold text-accent underline underline-offset-4 transition-colors duration-state ease-state hover:text-landing-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-landing-surface"
         >
           Privacy Policy
         </Link>
@@ -80,31 +80,34 @@ export default function FaqSection() {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="scroll-mt-20 bg-[#f8faf9] py-16 md:py-24"
+      className="scroll-mt-20 border-t border-white/10 bg-landing-bg py-section-y"
     >
-      <div className="mx-auto max-w-3xl px-6 lg:px-8">
-        <div className="mb-10 text-center md:mb-12">
+      <div className="mx-auto max-w-3xl px-page-margin">
+        <div className="mb-gutter-2xl text-center">
           <h2
             id="faq-heading"
-            className="text-2xl font-bold tracking-tight text-[#202124] md:text-3xl lg:text-[32px]"
+            className="text-balance font-heading text-display-lg-mobile font-semibold text-landing-text md:text-display-lg"
           >
             Frequently asked questions
           </h2>
         </div>
 
-        <div className="divide-y divide-[#dee1e6] border-y border-[#dee1e6]">
+        <div className="flex flex-col gap-gutter-sm">
           {faqs.map(({ question, answer }) => (
-            <details key={question} className="group py-5">
-              <summary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-between gap-4 rounded-sm text-left text-[#202124] transition-colors duration-200 hover:text-[#064e3b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f8faf9] [&::-webkit-details-marker]:hidden">
-                <h3 className="font-heading text-base font-medium group-hover:text-[#064e3b] md:text-lg">
+            <details
+              key={question}
+              className="group overflow-hidden rounded-card border border-white/10 bg-landing-surface"
+            >
+              <summary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md text-left text-landing-text transition-colors duration-state ease-state hover:text-accent focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                <h3 className="font-heading text-title-md text-landing-text transition-colors duration-state ease-state group-hover:text-accent">
                   {question}
                 </h3>
                 <Plus
                   aria-hidden="true"
-                  className="h-5 w-5 shrink-0 text-[#5f6368] transition-transform duration-200 group-hover:text-[#064e3b] group-open:rotate-45 motion-reduce:transition-none"
+                  className="h-5 w-5 shrink-0 text-landing-text-secondary transition-transform duration-state ease-state group-hover:text-accent group-open:rotate-45 motion-reduce:transition-none"
                 />
               </summary>
-              <div className="pt-3 pr-8 text-sm leading-relaxed text-[#3c4043] md:text-base">
+              <div className="px-gutter-lg pb-gutter-md text-body-md text-landing-text-secondary">
                 {answer}
               </div>
             </details>

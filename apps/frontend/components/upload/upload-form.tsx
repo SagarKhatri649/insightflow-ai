@@ -57,12 +57,12 @@ const examplePreview = [
     description: "A complete, readable transcript of your recording.",
     icon: FileText,
     preview: (
-      <div className="mt-3.5 flex-1 space-y-3 rounded-lg border border-[#f1f3f5] bg-[#f8faf9] p-3.5">
-        <p className="text-xs leading-relaxed text-[#5f6368]">
+      <div className="mt-3.5 flex-1 space-y-3 rounded-lg border border-divider bg-surface-2 p-3.5">
+        <p className="text-xs leading-relaxed text-text-secondary">
           “Let’s look at the drop-off we saw on the onboarding step two screen.”
         </p>
-        <div className="border-t border-[#f1f3f5] pt-2.5">
-          <p className="text-xs leading-relaxed text-[#5f6368]">
+        <div className="border-t border-divider pt-2.5">
+          <p className="text-xs leading-relaxed text-text-secondary">
             “Most people paused when asked to connect a workspace, so we moved
             that step later.”
           </p>
@@ -75,13 +75,13 @@ const examplePreview = [
     description: "A concise overview of the main discussion.",
     icon: Sparkles,
     preview: (
-      <div className="mt-3.5 flex flex-1 flex-col justify-between gap-3 rounded-lg border border-[#f1f3f5] bg-[#f8faf9] p-3.5">
-        <p className="text-xs leading-relaxed text-[#5f6368]">
+      <div className="mt-3.5 flex flex-1 flex-col justify-between gap-3 rounded-lg border border-divider bg-surface-2 p-3.5">
+        <p className="text-xs leading-relaxed text-text-secondary">
           The team reviewed onboarding metrics and identified workspace setup as
           the main friction point. They agreed to simplify the initial flow and
           move optional integrations after the first upload.
         </p>
-        <div className="flex items-center justify-between border-t border-[#f1f3f5] pt-2 text-xs font-medium text-[#064e3b]">
+        <div className="flex items-center justify-between border-t border-divider pt-2 text-xs font-medium text-accent">
           <span>Summary</span>
           <span>From transcript</span>
         </div>
@@ -93,25 +93,25 @@ const examplePreview = [
     description: "The key points and action items worth remembering.",
     icon: Lightbulb,
     preview: (
-      <ul className="mt-3.5 flex-1 space-y-2.5 rounded-lg border border-[#f1f3f5] bg-[#f8faf9] p-3.5">
-        <li className="flex items-start gap-2 text-xs leading-relaxed text-[#5f6368]">
+      <ul className="mt-3.5 flex-1 space-y-2.5 rounded-lg border border-divider bg-surface-2 p-3.5">
+        <li className="flex items-start gap-2 text-xs leading-relaxed text-text-secondary">
           <span
             aria-hidden="true"
-            className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#064e3b]"
+            className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
           />
           <span>Simplify workspace setup during onboarding</span>
         </li>
-        <li className="flex items-start gap-2 text-xs leading-relaxed text-[#5f6368]">
+        <li className="flex items-start gap-2 text-xs leading-relaxed text-text-secondary">
           <span
             aria-hidden="true"
-            className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#064e3b]"
+            className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
           />
           <span>Defer optional integrations until after the first upload</span>
         </li>
-        <li className="flex items-start gap-2 text-xs leading-relaxed text-[#5f6368]">
+        <li className="flex items-start gap-2 text-xs leading-relaxed text-text-secondary">
           <span
             aria-hidden="true"
-            className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#064e3b]"
+            className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
           />
           <span>Review the updated flow in usability testing</span>
         </li>
@@ -315,13 +315,13 @@ export default function UploadForm({
           {!isCompact && (
             <>
               <div className="mx-auto max-w-2xl space-y-3 text-center">
-                <p className="font-heading text-xs font-semibold tracking-wider text-[#064e3b] uppercase">
+                <p className="font-heading text-xs font-semibold tracking-wider text-accent uppercase">
                   Upload &amp; Transcribe
                 </p>
-                <h1 className="text-[36px] leading-[1.25] font-bold tracking-tight text-balance text-[#064e3b] md:text-[32px]">
+                <h1 className="text-[36px] leading-[1.25] font-bold tracking-tight text-balance text-text md:text-[32px]">
                   Turn your recordings into clear transcripts.
                 </h1>
-                <p className="text-sm leading-relaxed text-pretty text-[#5f6368] md:text-base">
+                <p className="text-sm leading-relaxed text-pretty text-text-secondary md:text-base">
                   Upload an audio or video file to create a transcript. Once it
                   is ready, you can generate a summary and key takeaways in your
                   workspace.
@@ -332,18 +332,18 @@ export default function UploadForm({
                 aria-label="Supported content types"
                 className="space-y-3.5"
               >
-                <h2 className="font-heading text-base font-semibold text-[#202124] md:text-lg">
+                <h2 className="font-heading text-base font-semibold text-text md:text-lg">
                   Here&rsquo;s the fastest way in
                 </h2>
                 <ul className="flex flex-wrap items-center gap-2.5">
                   {supportedTypes.map(({ label, icon: Icon }) => (
                     <li
                       key={label}
-                      className="inline-flex items-center gap-2 rounded-full border border-[#dee1e6] bg-[#f8faf9] px-3.5 py-2 text-xs font-medium whitespace-nowrap text-[#202124] sm:text-sm"
+                      className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-3.5 py-2 text-xs font-medium whitespace-nowrap text-text-secondary sm:text-sm"
                     >
                       <Icon
                         aria-hidden="true"
-                        className="h-4 w-4 shrink-0 text-[#064e3b]"
+                        className="h-4 w-4 shrink-0 text-accent"
                       />
                       <span>{label}</span>
                     </li>
@@ -355,13 +355,13 @@ export default function UploadForm({
           <div
             className={
               isCompact
-                ? "h-full w-full rounded-xl border border-[#a7f3d0] bg-white p-4 shadow-sm transition-colors duration-200 hover:border-[#064e3b]/50 sm:p-5"
-                : "w-full rounded-xl border border-[#dee1e6] bg-white p-6 shadow-sm sm:p-8 md:p-10"
+                ? "flex h-full w-full flex-col rounded-panel border border-accent-subtle bg-surface-1 p-gutter-md shadow-e1 transition-colors duration-state ease-state"
+                : "w-full rounded-xl border border-border bg-surface-1 p-6 shadow-sm sm:p-8 md:p-10"
             }
           >
             <div className={isCompact ? undefined : "mx-auto max-w-2xl"}>
               {!isCompact && (
-                <h2 className="mb-6 text-center font-heading text-lg font-semibold text-[#064e3b] md:text-xl">
+                <h2 className="mb-6 text-center font-heading text-lg font-semibold text-text md:text-xl">
                   Upload or Import Your Video
                 </h2>
               )}
@@ -371,7 +371,7 @@ export default function UploadForm({
                 aria-busy={isProcessing}
                 className={
                   isCompact
-                    ? "flex w-full flex-col gap-3 sm:flex-row sm:items-end"
+                    ? "flex w-full flex-col gap-gutter-sm sm:flex-row sm:items-center"
                     : undefined
                 }
               >
@@ -383,86 +383,86 @@ export default function UploadForm({
                       : ""}
                 </p>
                 <div
-                  className={`group flex w-full flex-col transition-colors duration-200 ${
+                  className={`group flex w-full flex-col ${
                     isCompact
-                      ? "min-w-0 flex-1 justify-center gap-2 rounded-lg border border-transparent bg-transparent p-0 hover:bg-transparent hover:shadow-none focus-within:ring-2 focus-within:ring-[#064e3b] focus-within:ring-offset-2"
-                      : "items-center justify-center rounded-xl border-2 border-dashed border-[#dee1e6] bg-[#f8faf9] px-6 py-11 text-center hover:border-[#064e3b]/60 hover:bg-[#ecfdf5]/50 focus-within:ring-2 focus-within:ring-[#064e3b] focus-within:ring-offset-2"
-                  } ${isDragging ? "border-[#064e3b] bg-[#ecfdf5]" : ""}`}
+                      ? "min-w-0 flex-1 justify-center gap-gutter-sm rounded-lg border border-transparent bg-transparent p-0 transition-colors duration-state ease-state hover:bg-transparent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus"
+                      : "items-center justify-center rounded-xl border-2 border-dashed border-border-strong bg-surface-2 px-6 py-11 text-center transition-colors duration-200 hover:border-accent/60 hover:bg-success-container/50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus"
+                  } ${
+                    isDragging
+                      ? isCompact
+                        ? "border-accent bg-surface-3"
+                        : "border-accent bg-success-container"
+                      : ""
+                  }`}
                   onDragEnter={handleDragEnter}
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
                 >
-                  <div
-                    className={
-                      isCompact
-                        ? "flex w-full min-w-0 items-center gap-3"
-                        : "contents"
-                    }
-                  >
-                    {isCompact && (
-                      <label
-                        htmlFor={fileInputId}
-                        aria-label="Choose an audio or video file"
-                        className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b] transition-colors duration-150 hover:bg-[#d1fae5]"
-                      >
-                        <Upload aria-hidden="true" className="h-5 w-5" />
-                      </label>
-                    )}
-                    <div
-                      className={
-                        isCompact ? "min-w-0 flex-1 text-left" : "contents"
-                      }
-                    >
-                      <h2
-                        id={headingId}
-                        className={
-                          isCompact
-                            ? "font-heading text-sm font-bold text-[#0f172a]"
-                            : "sr-only"
-                        }
-                      >
-                        {isCompact
-                          ? "Drop a video or browse files"
-                          : "Upload your audio or video"}
-                      </h2>
-                      <div
-                        className={
-                          isCompact
-                            ? "mt-1 flex flex-wrap items-center gap-1.5 text-sm text-[#5f6368]"
-                            : "inline-flex flex-wrap items-center justify-center gap-2 text-sm text-[#5f6368]"
-                        }
-                      >
-                        {!isCompact && (
-                          <FolderOpen
-                            aria-hidden="true"
-                            className="h-5 w-5 shrink-0 text-[#202124]"
-                          />
-                        )}
-                        {!isCompact && <span>Drop file here or</span>}
+                  {isCompact ? (
+                    <>
+                      <div className="flex w-full min-w-0 items-center gap-gutter-md">
                         <label
                           htmlFor={fileInputId}
-                          className={
-                            isCompact
-                              ? "inline-flex cursor-pointer items-center rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2 text-sm font-medium text-[#0f172a] transition-colors hover:border-[#064e3b]/40 hover:bg-white"
-                              : "cursor-pointer font-semibold text-[#064e3b] underline decoration-[#064e3b]/50 underline-offset-4 transition-colors hover:decoration-[#064e3b]"
-                          }
+                          aria-label="Choose an audio or video file"
+                          className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-card bg-accent-subtle/40 text-accent transition-colors duration-state ease-state hover:bg-accent-subtle"
+                        >
+                          <Upload aria-hidden="true" className="h-5 w-5" />
+                        </label>
+                        <div className="min-w-0 flex-1 text-left">
+                          <h2
+                            id={headingId}
+                            className="font-heading text-title-md text-text"
+                          >
+                            Upload a meeting or interview recording
+                          </h2>
+                          <p className="mt-1 text-body-sm text-text-secondary">
+                            Your first upload is free to preview: its first 30
+                            minutes
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-body-sm text-text-secondary">
+                        <label
+                          htmlFor={fileInputId}
+                          className="inline-flex cursor-pointer items-center rounded-control border border-border-strong bg-surface-3 px-3.5 py-2 text-label-md text-text transition-colors duration-state ease-state hover:bg-surface-bright"
+                        >
+                          Browse files
+                        </label>
+                        <p
+                          id={helpId}
+                          className="text-body-sm text-text-secondary"
+                        >
+                          Audio or video files up to 20 MB
+                        </p>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <h2 id={headingId} className="sr-only">
+                        Upload your audio or video
+                      </h2>
+                      <div className="inline-flex flex-wrap items-center justify-center gap-2 text-sm text-text-secondary">
+                        <FolderOpen
+                          aria-hidden="true"
+                          className="h-5 w-5 shrink-0 text-text"
+                        />
+                        <span>Drop file here or</span>
+                        <label
+                          htmlFor={fileInputId}
+                          className="cursor-pointer font-semibold text-accent underline decoration-accent/50 underline-offset-4 transition-colors hover:decoration-accent"
                         >
                           Browse files
                         </label>
                       </div>
                       <p
                         id={helpId}
-                        className={
-                          isCompact
-                            ? "mt-1 text-xs text-[#5f6368]"
-                            : "mt-3 text-center text-xs text-[#5f6368]"
-                        }
+                        className="mt-3 text-center text-xs text-text-secondary"
                       >
                         Audio or video files up to 20 MB
                       </p>
-                    </div>
-                  </div>
+                    </>
+                  )}
                   <Input
                     id={fileInputId}
                     name="file"
@@ -480,10 +480,10 @@ export default function UploadForm({
                   />
                   {fileName && (
                     <div
-                      className={`flex w-full animate-in fade-in slide-in-from-bottom-2 items-center justify-between border border-[#dee1e6] bg-white transition-shadow duration-200 ${
+                      className={`flex w-full animate-in fade-in slide-in-from-bottom-2 items-center justify-between ${
                         isCompact
-                          ? "mt-0 gap-2 rounded-lg p-2"
-                          : "mt-4 gap-2 rounded-lg p-3 text-left shadow-sm hover:shadow-md"
+                          ? "mt-0 gap-gutter-sm rounded-control border border-border bg-surface-1 p-gutter-sm transition-colors duration-state ease-state"
+                          : "mt-4 gap-2 rounded-lg border border-border bg-surface-2 p-3 text-left shadow-sm transition-shadow duration-200 hover:shadow-md"
                       }`}
                     >
                       <div
@@ -492,26 +492,32 @@ export default function UploadForm({
                         }`}
                       >
                         <div
-                          className={`flex shrink-0 items-center justify-center rounded-lg bg-[#064e3b] text-white ${
-                            isCompact ? "h-8 w-8" : "h-10 w-10"
+                          className={`flex shrink-0 items-center justify-center ${
+                            isCompact
+                              ? "h-8 w-8 rounded-control bg-accent-subtle text-on-accent-subtle"
+                              : "h-10 w-10 rounded-lg bg-accent-subtle text-on-accent-subtle"
                           }`}
                         >
                           <Video
                             aria-hidden="true"
-                            className={`text-[#10b981] ${
-                              isCompact ? "h-4 w-4" : "h-5 w-5"
+                            className={`${
+                              isCompact
+                                ? "h-4 w-4 text-on-accent-subtle"
+                                : "h-5 w-5 text-on-accent-subtle"
                             }`}
                           />
                         </div>
                         <div className="min-w-0 text-left">
                           <p
-                            className="truncate font-semibold text-[#064e3b]"
+                            className={`truncate font-semibold ${
+                              isCompact ? "text-text" : "text-text"
+                            }`}
                             title={fileName}
                           >
                             {fileName}
                           </p>
                           {!isCompact && (
-                            <p className="text-xs text-[#5f6368]">
+                            <p className="text-xs text-text-secondary">
                               Selected audio or video file
                             </p>
                           )}
@@ -525,26 +531,42 @@ export default function UploadForm({
                         }
                       >
                         <span
-                          className={`inline-flex items-center rounded-md border border-[#a7f3d0] bg-[#ecfdf5] text-xs font-medium text-[#064e3b] ${
-                            isCompact ? "px-2 py-0.5" : "px-2.5 py-1"
+                          className={`inline-flex items-center border ${
+                            isCompact
+                              ? isProcessing
+                                ? "gap-gutter-xs rounded-chip border-border bg-surface-3 px-2 py-0.5 text-label-sm text-text-secondary"
+                                : "gap-gutter-xs rounded-chip border-accent-subtle bg-success-container px-2 py-0.5 text-label-sm text-on-success-container"
+                              : "rounded-md border-accent-subtle bg-success-container px-2.5 py-1 text-xs font-medium text-on-success-container"
                           }`}
                         >
                           {isProcessing ? (
                             <Loader2
                               aria-hidden="true"
-                              className="mr-1 h-3.5 w-3.5 animate-spin text-[#10b981]"
+                              className={`h-3.5 w-3.5 animate-spin ${
+                                isCompact
+                                  ? "text-accent"
+                                  : "mr-1 text-on-success-container"
+                              }`}
                             />
                           ) : (
                             <Check
                               aria-hidden="true"
-                              className="mr-1 h-3.5 w-3.5 text-[#10b981]"
+                              className={`h-3.5 w-3.5 ${
+                                isCompact
+                                  ? "text-on-success-container"
+                                  : "mr-1 text-on-success-container"
+                              }`}
                             />
                           )}
                           {isProcessing ? "Processing" : "Ready"}
                         </span>
                         <button
                           aria-label="Remove file"
-                          className="flex h-8 w-8 items-center justify-center rounded-md border border-transparent text-[#979797] transition-colors hover:border-[#dee1e6] hover:text-[#5f6368] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                          className={
+                            isCompact
+                              ? "flex h-8 w-8 items-center justify-center rounded-control border border-transparent text-text-muted transition-colors duration-state ease-state hover:border-border hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+                              : "flex h-8 w-8 items-center justify-center rounded-md border border-transparent text-text-secondary transition-colors hover:border-border hover:text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+                          }
                           type="button"
                           disabled={isProcessing}
                           onClick={handleRemoveFile}
@@ -558,26 +580,30 @@ export default function UploadForm({
                 <div
                   className={
                     isCompact
-                      ? "flex w-full shrink-0 sm:w-auto"
+                      ? "flex w-full shrink-0 justify-end sm:w-auto"
                       : "mt-6 flex flex-col items-center gap-2.5"
                   }
                 >
                   <Button
                     type="submit"
                     disabled={isProcessing}
-                    className={`flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#064e3b] px-6 font-heading font-bold text-white shadow-sm transition-colors hover:bg-[#04382b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#064e3b] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
-                      isCompact ? "h-9 text-sm" : "h-10 text-sm sm:px-6"
-                    }`}
+                    className={
+                      isCompact
+                        ? "flex h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-control px-6 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                        : "flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent-solid px-6 font-heading font-bold text-on-accent shadow-sm transition-colors hover:bg-accent-solid-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto h-10 text-sm sm:px-6"
+                    }
                   >
                     {isProcessing ? (
                       <Loader2
                         aria-hidden="true"
-                        className="h-4 w-4 animate-spin text-[#10b981]"
+                        className={`h-4 w-4 animate-spin ${
+                          isCompact ? "text-on-accent" : "text-on-accent"
+                        }`}
                       />
                     ) : isCompact ? null : (
                       <Upload
                         aria-hidden="true"
-                        className="h-4 w-4 text-[#10b981]"
+                        className="h-4 w-4 text-on-accent"
                       />
                     )}
                     <span>
@@ -589,7 +615,7 @@ export default function UploadForm({
                     </span>
                   </Button>
                   {!isCompact && (
-                    <p className="inline-flex items-center gap-1.5 text-xs text-[#5f6368]">
+                    <p className="inline-flex items-center gap-1.5 text-xs text-text-muted">
                       <Lock
                         aria-hidden="true"
                         className="h-3.5 w-3.5 shrink-0"
@@ -604,11 +630,11 @@ export default function UploadForm({
             </div>
           </div>
           {transcript && (
-            <section className="w-full rounded-xl border border-[#dee1e6] bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="mb-3 font-heading text-lg font-bold text-[#064e3b]">
+            <section className="w-full rounded-xl border border-border bg-surface-1 p-5 shadow-sm sm:p-6">
+              <h2 className="mb-3 font-heading text-lg font-bold text-text">
                 Full Transcription
               </h2>
-              <div className="max-h-96 overflow-y-auto rounded-lg bg-[#f8faf9] p-4 text-sm leading-7 whitespace-pre-wrap text-[#3c4043]">
+              <div className="max-h-96 overflow-y-auto rounded-lg bg-surface-2 p-4 text-sm leading-7 whitespace-pre-wrap text-text">
                 {transcript}
               </div>
             </section>
@@ -622,15 +648,15 @@ export default function UploadForm({
                 <div className="flex items-center gap-2.5">
                   <h2
                     id="example-preview-heading"
-                    className="font-heading text-base font-semibold text-[#202124] md:text-lg"
+                    className="font-heading text-base font-semibold text-text md:text-lg"
                   >
                     Example preview
                   </h2>
-                  <span className="rounded-full border border-[#a7f3d0] bg-[#ecfdf5] px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-[#064e3b]">
+                  <span className="rounded-full border border-accent-subtle bg-success-container px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-on-success-container">
                     Illustrative
                   </span>
                 </div>
-                <p className="text-sm text-[#5f6368]">
+                <p className="text-sm text-text-secondary">
                   A sample of the transcript and insights you can create after
                   uploading.
                 </p>
@@ -641,17 +667,17 @@ export default function UploadForm({
                   ({ title, description, icon: Icon, preview }) => (
                     <div
                       key={title}
-                      className="flex h-full flex-col rounded-xl border border-[#dee1e6] bg-white p-5 shadow-sm"
+                      className="flex h-full flex-col rounded-xl border border-border bg-surface-1 p-5 shadow-sm"
                     >
                       <div className="mb-2 flex items-center gap-2.5">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#a7f3d0] bg-[#ecfdf5] text-[#064e3b]">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-accent-subtle bg-success-container text-on-success-container">
                           <Icon aria-hidden="true" className="h-4 w-4" />
                         </span>
-                        <h3 className="font-heading text-sm font-semibold text-[#064e3b]">
+                        <h3 className="font-heading text-sm font-semibold text-text">
                           {title}
                         </h3>
                       </div>
-                      <p className="text-xs leading-relaxed text-[#5f6368]">
+                      <p className="text-xs leading-relaxed text-text-secondary">
                         {description}
                       </p>
                       {preview}
@@ -660,10 +686,10 @@ export default function UploadForm({
                 )}
               </div>
 
-              <p className="flex items-start gap-2 pt-1 text-xs text-[#5f6368]">
+              <p className="flex items-start gap-2 pt-1 text-xs text-text-secondary">
                 <Info
                   aria-hidden="true"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#5f6368]"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-text-secondary"
                 />
                 <span>
                   This preview is illustrative only. Your transcript, summary,

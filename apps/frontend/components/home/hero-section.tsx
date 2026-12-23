@@ -1,118 +1,219 @@
-import { ArrowRight, Play } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock3,
+  MessageCircle,
+  Play,
+  Sparkles,
+  Video,
+} from "lucide-react";
 import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
+
+const takeaways = [
+  "A structured overview generated from the transcript",
+  "Key points organized so you can skim instead of rewatch",
+  "Saved with the video so you can revisit it later",
+];
+
+const timestamps = [
+  { time: "00:00", label: "Opening" },
+  { time: "02:14", label: "Key discussion" },
+  { time: "05:32", label: "Wrap-up" },
+];
+
+const waveform = [8, 16, 10, 22, 14, 28, 12, 20, 9, 26, 15, 11];
 
 export default function HeroSection() {
   return (
-    <section className="bg-[#064e3b] py-16 text-white md:py-24">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
-        <div className="flex flex-col items-start gap-6 lg:col-span-6">
-          <Link
-            href="/#Features"
-            className="inline-flex items-center whitespace-nowrap rounded-md border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#064e3b]"
-          >
-            VIDEO TO INSIGHTS
-          </Link>
-          <h1 className="text-balance text-3xl font-bold leading-[1.2] tracking-tight md:text-[48px]">
-            Turn long videos into useful insights in minutes.
+    <section className="relative overflow-hidden bg-landing-bg pt-16 pb-section-y md:pt-24 md:pb-section-y-lg">
+      {/* Restrained atmospheric emerald glow behind the hero copy. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[640px]"
+        style={{
+          background:
+            "radial-gradient(ellipse 60% 45% at 50% 0%, rgba(16, 185, 129, 0.14), transparent 72%)",
+        }}
+      />
+
+      <div className="relative mx-auto max-w-6xl px-page-margin">
+        <div className="mx-auto flex max-w-3xl flex-col items-center gap-gutter-lg text-center">
+          <h1 className="text-balance font-heading text-display-xl-mobile font-semibold text-landing-text md:text-display-xl">
+            Turn long videos into clear transcripts, summaries, and answers.
           </h1>
-          <p className="max-w-lg text-pretty text-base leading-relaxed text-emerald-50/90 md:text-lg">
-            Upload a video to generate a transcript, summary, key insights, and
-            notes in one workspace.
+          <p className="max-w-2xl text-pretty text-body-lg text-landing-text-secondary">
+            Upload a recording or paste a YouTube link. InsightFlow transcribes
+            it, writes an AI summary, and gives you a workspace to search,
+            revisit, and ask questions about what was said.
           </p>
-          <div className="pt-1">
-            <Link
-              href="/upload"
-              className="group inline-flex items-center gap-2.5 whitespace-nowrap rounded-lg bg-white px-6 py-3.5 font-heading text-sm font-semibold text-[#064e3b] shadow-sm transition-[background-color,box-shadow,transform] duration-200 hover:bg-[#ecfdf5] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#064e3b] motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 md:text-base"
+          <div className="flex flex-col items-center gap-gutter-sm pt-gutter-xs">
+            <Button
+              asChild
+              size="lg"
+              className="group min-h-touch-target px-gutter-lg"
             >
-              Upload a Video
-              <ArrowRight
-                aria-hidden="true"
-                className="h-4 w-4 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:translate-x-0.5"
-              />
-            </Link>
+              <Link href="/upload">
+                Upload a Video
+                <ArrowRight
+                  aria-hidden="true"
+                  className="transition-transform duration-state ease-state motion-safe:group-hover:translate-x-0.5"
+                />
+              </Link>
+            </Button>
+            <p className="text-body-sm text-landing-text-muted">
+              YouTube links and uploads up to 20 MB · No credit card required
+            </p>
           </div>
         </div>
 
-        <div className="w-full lg:col-span-6">
-          <div className="w-full rounded-xl border border-white/15 bg-black/25 p-5 shadow-xl md:p-6">
-            <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/10 pb-4">
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-full bg-[#10b981]"
-                />
-                <span className="truncate font-heading text-sm font-semibold text-white">
-                  InsightFlow
-                </span>
-              </div>
-              <span className="shrink-0 whitespace-nowrap rounded border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
-                AI-powered
+        <p className="sr-only">
+          Preview of the InsightFlow video workspace showing an AI summary,
+          video timestamps, and chat with the transcript.
+        </p>
+
+        {/* Decorative product preview; not interactive. */}
+        <div
+          aria-hidden="true"
+          className="mt-14 rounded-panel border border-white/10 bg-landing-surface p-gutter-md shadow-e3 md:p-gutter-lg"
+        >
+          <div className="mb-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm border-b border-white/10 pb-gutter-md">
+            <div className="flex min-w-0 items-center gap-gutter-sm">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-landing-surface-elevated text-accent">
+                <Video className="h-4 w-4" />
+              </span>
+              <span className="truncate font-heading text-title-md text-landing-text">
+                Video workspace
               </span>
             </div>
+            <span className="rounded-chip border border-white/10 bg-landing-surface-high px-gutter-sm py-gutter-xs text-label-md tracking-wider text-landing-text-secondary uppercase">
+              Workspace preview
+            </span>
+          </div>
 
-            <div className="mb-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-12">
-              <div className="flex min-h-[188px] flex-col justify-between rounded-lg border border-white/10 bg-[#064e3b]/80 p-4 sm:col-span-6">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/90">
-                  Video preview
+          <div className="grid grid-cols-1 items-stretch gap-gutter-md lg:grid-cols-12">
+            {/* Wide summary card */}
+            <div className="flex min-w-0 flex-col rounded-card border border-white/10 bg-landing-surface-high p-gutter-lg lg:col-span-8">
+              <div className="mb-gutter-lg flex flex-wrap items-center justify-between gap-gutter-sm border-b border-white/10 pb-gutter-md">
+                <div className="inline-flex rounded-control border border-white/10 bg-landing-bg p-gutter-xs">
+                  <span className="rounded-chip border border-white/10 bg-landing-surface-elevated px-gutter-md py-gutter-xs text-label-lg text-accent">
+                    Summary
+                  </span>
+                  <span className="rounded-chip px-gutter-md py-gutter-xs text-label-lg text-landing-text-secondary">
+                    Transcript
+                  </span>
+                </div>
+                <span className="text-body-sm text-landing-text-secondary">
+                  Summary &amp; transcript
                 </span>
-                <div className="flex flex-1 items-center justify-center py-5">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-white/15">
-                    <Play
-                      aria-hidden="true"
-                      className="ml-0.5 h-5 w-5 fill-white text-white"
-                    />
-                  </div>
-                </div>
-                <div aria-hidden="true" className="space-y-1.5">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-                    <div className="h-full w-2/5 rounded-full bg-[#10b981]" />
-                  </div>
-                  <div className="h-1.5 w-2/3 rounded-full bg-white/10" />
-                </div>
               </div>
 
-              <div className="flex flex-col gap-3.5 sm:col-span-6">
-                <div className="rounded-lg border border-white/10 bg-[#064e3b]/80 p-3.5">
-                  <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/90">
-                    Summary
+              <div className="flex flex-col gap-gutter-lg">
+                <div className="flex flex-col gap-gutter-sm">
+                  <div className="flex items-center gap-gutter-sm">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-accent-subtle text-accent">
+                      <Sparkles className="h-4 w-4" />
+                    </span>
+                    <h2 className="font-heading text-headline-md text-landing-text">
+                      AI Summary
+                    </h2>
                   </div>
-                  <div aria-hidden="true" className="space-y-2">
-                    <div className="h-2 w-full rounded-full bg-white/20" />
-                    <div className="h-2 w-full rounded-full bg-white/20" />
-                    <div className="h-2 w-4/5 rounded-full bg-white/20" />
-                  </div>
+                  <p className="text-pretty text-body-md text-landing-text-secondary">
+                    InsightFlow reads the transcript and writes a structured
+                    summary you can skim in minutes instead of rewatching the
+                    whole video.
+                  </p>
                 </div>
 
-                <div className="flex-1 rounded-lg border border-white/10 bg-[#064e3b]/80 p-3.5">
-                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/90">
-                    Key insights
-                  </div>
-                  <div aria-hidden="true" className="space-y-1.5">
-                    <div className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#10b981]" />
-                      <span className="h-2 flex-1 rounded-full bg-white/20" />
-                    </div>
-                    <div className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#10b981]" />
-                      <span className="h-2 w-5/6 rounded-full bg-white/20" />
-                    </div>
-                    <div className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#10b981]" />
-                      <span className="h-2 w-4/6 rounded-full bg-white/20" />
-                    </div>
-                  </div>
+                <div className="flex flex-col gap-gutter-sm border-t border-white/10 pt-gutter-md">
+                  <h3 className="font-heading text-title-md text-landing-text">
+                    Key takeaways
+                  </h3>
+                  <ul className="flex flex-col gap-gutter-sm">
+                    {takeaways.map((takeaway) => (
+                      <li
+                        key={takeaway}
+                        className="flex items-start gap-gutter-sm text-body-md text-landing-text-secondary"
+                      >
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                        <span>{takeaway}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-lg border border-white/10 bg-[#064e3b]/80 p-3.5">
-              <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200/90">
-                Transcript preview
+            {/* Narrow column: media, timestamps, chat */}
+            <div className="flex flex-col gap-gutter-md lg:col-span-4">
+              <div className="overflow-hidden rounded-card border border-white/10 bg-surface-sunken">
+                <div className="relative flex aspect-video items-center justify-center">
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        "radial-gradient(ellipse 70% 60% at 50% 40%, rgba(16, 185, 129, 0.18), transparent 72%)",
+                    }}
+                  />
+                  <span className="relative flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-white/10 text-landing-text">
+                    <Play className="ml-0.5 h-5 w-5 fill-current" />
+                  </span>
+                  <div className="absolute inset-x-0 bottom-0 flex h-12 items-end justify-center gap-1 px-gutter-md pb-gutter-sm">
+                    {waveform.map((height, index) => (
+                      <span
+                        key={index}
+                        className="w-1 rounded-full bg-accent/35"
+                        style={{ height: `${height}px` }}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div aria-hidden="true" className="space-y-2">
-                <div className="h-2 w-full rounded-full bg-white/20" />
-                <div className="h-2 w-11/12 rounded-full bg-white/20" />
-                <div className="h-2 w-3/4 rounded-full bg-white/20" />
+
+              <div className="flex flex-col gap-gutter-sm rounded-card border border-white/10 bg-landing-surface-high p-gutter-md">
+                <div className="flex items-center justify-between gap-gutter-sm">
+                  <div className="flex min-w-0 items-center gap-gutter-sm">
+                    <Clock3 className="h-4 w-4 shrink-0 text-accent" />
+                    <span className="truncate font-heading text-title-md text-landing-text">
+                      Video Timestamps
+                    </span>
+                  </div>
+                  <span className="rounded-chip bg-accent-subtle px-gutter-sm py-gutter-2xs text-label-sm text-on-accent-subtle">
+                    YouTube
+                  </span>
+                </div>
+                <div className="flex flex-col gap-gutter-xs">
+                  {timestamps.map((timestamp) => (
+                    <div
+                      key={timestamp.time}
+                      className="flex items-center gap-gutter-sm rounded-control border border-white/10 bg-landing-bg px-gutter-sm py-gutter-xs"
+                    >
+                      <span className="font-mono text-mono-sm text-accent tabular-nums">
+                        {timestamp.time}
+                      </span>
+                      <span className="truncate text-body-sm text-landing-text-secondary">
+                        {timestamp.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-gutter-sm rounded-card border border-white/10 bg-landing-surface-high p-gutter-md">
+                <div className="flex items-center gap-gutter-sm">
+                  <MessageCircle className="h-4 w-4 shrink-0 text-accent" />
+                  <span className="font-heading text-title-md text-landing-text">
+                    Chat with Transcript
+                  </span>
+                </div>
+                <div className="rounded-control border border-white/10 bg-landing-surface-elevated px-gutter-sm py-gutter-xs text-body-sm text-landing-text">
+                  What are the key takeaways?
+                </div>
+                <div className="rounded-control border border-primary/25 bg-landing-bg px-gutter-sm py-gutter-xs text-body-sm text-landing-text-secondary">
+                  Answers are generated from this video&apos;s transcript and
+                  include timestamp links.
+                </div>
               </div>
             </div>
           </div>

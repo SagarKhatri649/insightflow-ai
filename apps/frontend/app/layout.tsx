@@ -3,7 +3,7 @@ import "./globals.css";
 import { DM_Sans, Inter } from "next/font/google";
 
 import { ClerkProvider } from "@clerk/nextjs";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { ORIGIN_URL } from "@/lib/constants";
 // import { Component } from "lucide-react";
 

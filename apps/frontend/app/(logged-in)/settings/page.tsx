@@ -32,83 +32,93 @@ export default async function SettingsPage() {
   const accountCreatedAt = formatAccountCreatedAt(user.createdAt);
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
-      <header className="max-w-2xl">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-[#064e3b] sm:text-3xl">
-          Settings
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-[#5f6368] sm:text-base">
+    <div className="mx-auto w-full max-w-4xl space-y-section px-page-margin py-gutter-lg lg:py-gutter-xl">
+      <header className="max-w-2xl space-y-gutter-xs">
+        <h1 className="font-heading text-headline-lg text-text">Settings</h1>
+        <p className="text-body-md text-text-secondary">
           Manage your account details and sign-in settings.
         </p>
       </header>
 
       <section
         aria-labelledby="profile-settings-heading"
-        className="mt-6 overflow-hidden rounded-xl border border-[#dee1e6] bg-white shadow-sm sm:mt-8"
+        className="overflow-hidden rounded-card border border-border bg-surface-1 shadow-e1"
       >
-        <div className="flex flex-col gap-4 border-b border-[#dee1e6] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#ecfdf5] text-[#064e3b]">
-              <UserRound aria-hidden="true" className="h-5 w-5" />
-            </span>
-            <div>
-              <h2
-                id="profile-settings-heading"
-                className="font-heading text-base font-bold text-[#064e3b] sm:text-lg"
-              >
-                Profile
-              </h2>
-              <p className="mt-0.5 text-xs leading-5 text-[#5f6368] sm:text-sm">
-                Update your name, email, password, and connected accounts.
-              </p>
-            </div>
-          </div>
-          <ManageAccountButton />
+        <div className="flex items-center gap-gutter-md border-b border-divider p-gutter-lg">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-border bg-accent-subtle text-on-accent-subtle">
+            <UserRound aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <h2
+            id="profile-settings-heading"
+            className="min-w-0 font-heading text-title-md text-text"
+          >
+            Profile
+          </h2>
         </div>
 
-        <dl className="divide-y divide-[#dee1e6] px-5 sm:px-6">
-          <div className="grid gap-1 py-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-center sm:gap-6 sm:py-5">
-            <dt className="flex items-center gap-2 text-xs font-semibold text-[#5f6368] sm:text-sm">
+        <dl className="grid grid-cols-1 gap-gutter-md p-gutter-lg md:grid-cols-2 lg:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-gutter-xs rounded-control border border-border bg-surface-2 p-gutter-md">
+            <dt className="flex items-center gap-gutter-sm text-label-md uppercase tracking-wider text-text-secondary">
               <UserRound aria-hidden="true" className="h-4 w-4 shrink-0" />
               Full name
             </dt>
             <dd
-              className={`break-words text-sm font-semibold ${
-                fullName ? "text-[#202124]" : "text-[#979797]"
+              className={`break-words text-body-md ${
+                fullName ? "text-text" : "text-text-secondary"
               }`}
             >
               {fullName ?? "Not provided"}
             </dd>
           </div>
 
-          <div className="grid gap-1 py-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-center sm:gap-6 sm:py-5">
-            <dt className="flex items-center gap-2 text-xs font-semibold text-[#5f6368] sm:text-sm">
+          <div className="flex min-w-0 flex-col gap-gutter-xs rounded-control border border-border bg-surface-2 p-gutter-md">
+            <dt className="flex items-center gap-gutter-sm text-label-md uppercase tracking-wider text-text-secondary">
               <Mail aria-hidden="true" className="h-4 w-4 shrink-0" />
               Primary email
             </dt>
             <dd
-              className={`break-words text-sm font-semibold ${
-                primaryEmail ? "text-[#202124]" : "text-[#979797]"
+              className={`break-words text-body-md ${
+                primaryEmail ? "text-text" : "text-text-secondary"
               }`}
             >
               {primaryEmail ?? "Not provided"}
             </dd>
           </div>
 
-          <div className="grid gap-1 py-4 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-center sm:gap-6 sm:py-5">
-            <dt className="flex items-center gap-2 text-xs font-semibold text-[#5f6368] sm:text-sm">
+          <div className="flex min-w-0 flex-col gap-gutter-xs rounded-control border border-border bg-surface-2 p-gutter-md">
+            <dt className="flex items-center gap-gutter-sm text-label-md uppercase tracking-wider text-text-secondary">
               <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0" />
               Member since
             </dt>
             <dd
-              className={`text-sm font-semibold ${
-                accountCreatedAt ? "text-[#202124]" : "text-[#979797]"
+              className={`break-words text-body-md ${
+                accountCreatedAt ? "text-text" : "text-text-secondary"
               }`}
             >
               {accountCreatedAt ?? "Not available"}
             </dd>
           </div>
         </dl>
+      </section>
+
+      <section
+        aria-labelledby="manage-account-heading"
+        className="rounded-card border border-border bg-surface-1 p-gutter-lg shadow-e1"
+      >
+        <div className="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2
+              id="manage-account-heading"
+              className="font-heading text-title-md text-text"
+            >
+              Manage account
+            </h2>
+            <p className="mt-gutter-xs text-body-sm text-text-secondary">
+              Update your name, email, password, and connected accounts.
+            </p>
+          </div>
+          <ManageAccountButton />
+        </div>
       </section>
     </div>
   );
