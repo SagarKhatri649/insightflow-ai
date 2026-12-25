@@ -32,8 +32,10 @@ function isMobileViewport() {
 
 export default function AppShell({
   children,
+  sidebarFooter,
 }: Readonly<{
   children: React.ReactNode;
+  sidebarFooter?: React.ReactNode;
 }>) {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -140,7 +142,7 @@ export default function AppShell({
       <aside
         id="app-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-sidebar flex-col border-r border-border bg-canvas shadow-e3 transition-[transform,visibility] duration-panel ease-panel lg:static lg:translate-x-0 lg:shadow-none",
+          "fixed inset-y-0 left-0 z-40 flex w-sidebar flex-col border-r border-border bg-canvas shadow-e3 transition-[transform,visibility] duration-panel ease-panel lg:sticky lg:top-0 lg:bottom-auto lg:left-auto lg:h-dvh lg:self-start lg:translate-x-0 lg:shadow-none",
           isMenuOpen
             ? "translate-x-0"
             : "-translate-x-full invisible lg:visible",
@@ -204,6 +206,12 @@ export default function AppShell({
             );
           })}
         </nav>
+
+        {sidebarFooter ? (
+          <div className="max-h-[min(50dvh,20rem)] min-h-0 shrink-0 overflow-y-auto overscroll-contain border-t border-divider p-gutter-md">
+            {sidebarFooter}
+          </div>
+        ) : null}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

@@ -1,43 +1,6 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
-
-type Plan = {
-  name: string;
-  badge?: string;
-  price: string;
-  description: string;
-  features: string[];
-  highlighted?: boolean;
-};
-
-const plans: Plan[] = [
-  {
-    name: "Free",
-    price: "$0",
-    description: "Start free and turn your first videos into clear insights.",
-    features: [
-      "3 videos per month",
-      "AI transcription",
-      "AI summaries and key takeaways",
-      "Chat with your transcript",
-      "Transcript download and PDF export where supported",
-    ],
-  },
-  {
-    name: "Pro",
-    badge: "For power users",
-    price: "$5",
-    description: "For people who work with video regularly.",
-    features: [
-      "Everything in Free",
-      "AI transcription",
-      "AI summaries and key takeaways",
-      "Chat with your transcript",
-      "Transcript download and PDF export where supported",
-    ],
-    highlighted: true,
-  },
-];
+import { PLANS } from "@/lib/plans";
 
 export default function PricingSection() {
   return (
@@ -61,9 +24,9 @@ export default function PricingSection() {
         </div>
 
         <div className="mx-auto grid max-w-4xl grid-cols-1 items-stretch gap-gutter-lg md:grid-cols-2">
-          {plans.map((plan) => (
+          {PLANS.map((plan) => (
             <div
-              key={plan.name}
+              key={plan.id}
               className={`flex h-full flex-col justify-between rounded-panel border p-gutter-xl ${
                 plan.highlighted
                   ? "border-accent/40 bg-landing-surface-high"
@@ -84,7 +47,7 @@ export default function PricingSection() {
 
                 <div className="mb-gutter-sm flex items-baseline gap-gutter-xs">
                   <span className="font-heading text-display-lg font-semibold tabular-nums text-landing-text">
-                    {plan.price}
+                    {`$${plan.monthlyPriceUsd}`}
                   </span>
                   <span className="text-body-sm text-landing-text-secondary">
                     /month
@@ -95,21 +58,48 @@ export default function PricingSection() {
                 </p>
 
                 <div className="mb-gutter-xl border-t border-white/10 pt-gutter-lg">
+                  <p className="mb-gutter-sm text-label-md font-medium text-landing-text">
+                    Planned limits
+                  </p>
+                  <ul className="space-y-2 text-body-sm text-landing-text-secondary">
+                    <li>
+                      {plan.limits.processingMinutesPerMonth} processing minutes
+                      per month
+                    </li>
+                    <li>
+                      Local video files up to {plan.limits.maxLocalVideoMinutes}{" "}
+                      minutes
+                    </li>
+                    <li>
+                      {plan.limits.chatMessagesPerVideo} chat messages per video
+                    </li>
+                  </ul>
+
+                  <p className="mt-gutter-lg mb-gutter-sm text-label-md font-medium text-landing-text">
+                    Included features
+                  </p>
                   <ul className="space-y-3 text-body-sm text-landing-text-secondary">
                     {plan.features.map((feature) => (
-                      <li key={feature} className="flex items-start gap-2.5">
+                      <li key={feature.id} className="flex items-start gap-2.5">
                         <Check
                           aria-hidden="true"
                           className="mt-0.5 h-4 w-4 shrink-0 text-accent"
                         />
-                        <span>{feature}</span>
+                        <span>{feature.label}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               </div>
 
-              {plan.highlighted ? (
+              {plan.available ? (
+                <Link
+                  href="/sign-up"
+                  className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-control bg-primary px-5 py-3 font-heading text-label-lg font-medium text-primary-foreground shadow-e2 transition-[background-color,box-shadow,transform] duration-200 hover:bg-accent-solid-hover hover:shadow-e3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0"
+                >
+                  Get started
+                </Link>
+              ) : (
                 <button
                   type="button"
                   disabled
@@ -118,13 +108,6 @@ export default function PricingSection() {
                 >
                   Coming soon
                 </button>
-              ) : (
-                <Link
-                  href="/sign-up"
-                  className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-control bg-primary px-5 py-3 font-heading text-label-lg font-medium text-primary-foreground shadow-e2 transition-[background-color,box-shadow,transform] duration-200 hover:bg-accent-solid-hover hover:shadow-e3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0"
-                >
-                  Get started
-                </Link>
               )}
             </div>
           ))}
@@ -135,7 +118,8 @@ export default function PricingSection() {
           className="mx-auto mt-gutter-lg max-w-2xl text-center text-body-sm text-landing-text-secondary"
         >
           Paid plans are not available yet. Billing and subscriptions are not
-          implemented.
+          implemented. Usage limits shown above are planned and are not enforced
+          yet.
         </p>
       </div>
     </section>

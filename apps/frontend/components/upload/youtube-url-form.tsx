@@ -125,7 +125,8 @@ export default function YouTubeUrlForm({
             Paste a YouTube link
           </h2>
           <p className="mt-1 text-body-sm text-text-secondary">
-            Uses your free minutes. Ready in about a minute.
+            Captions are used when available, with AI transcription as a
+            fallback.
           </p>
         </div>
       </div>

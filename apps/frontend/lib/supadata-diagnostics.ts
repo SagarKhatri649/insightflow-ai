@@ -18,6 +18,16 @@ export type SupadataLimitKind = "rate-limit" | "quota" | "unknown";
 const MAX_ERROR_CODE_CHARS = 40;
 const ERROR_CODE_PATTERN = /^[a-z][a-z0-9-]*$/;
 
+/** Bounded, character-allowlisted tokens for provider status/error diagnostics. */
+const MAX_LOG_TOKEN_CHARS = 32;
+const LOG_TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+/** Language identifiers are logged only when they look like bounded tags. */
+const MAX_LANGUAGE_TAG_CHARS = 35;
+const LANGUAGE_TAG_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+const MAX_AVAILABLE_LANGS = 8;
+const MAX_AVAILABLE_LANG_CANDIDATES = 64;
+
 /** A retry hint longer than an hour is treated as unusable noise. */
 const MAX_RETRY_AFTER_SECONDS = 3_600;
 
@@ -94,6 +104,75 @@ export function sanitizeErrorCode(value: unknown): string | null {
   }
 
   return ERROR_CODE_PATTERN.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Bounds provider-controlled status, language-adjacent tokens, and error names
+ * before they reach logs. Unexpected strings become `invalid` rather than being
+ * emitted verbatim, and absent values use the supplied fallback.
+ */
+export function sanitizeSupadataLogToken(
+  value: unknown,
+  fallback = "unknown",
+): string {
+  if (value === null || value === undefined || value === "") {
+    return fallback;
+  }
+
+  if (typeof value !== "string") {
+    return "invalid";
+  }
+
+  if (value.length > MAX_LOG_TOKEN_CHARS) {
+    return "invalid";
+  }
+
+  return LOG_TOKEN_PATTERN.test(value) ? value : "invalid";
+}
+
+/**
+ * Keeps only bounded BCP-47-like language tags. Anything with unexpected
+ * characters, excessive length, or non-string input is omitted from logs.
+ */
+export function sanitizeSupadataLanguageTag(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+
+  if (!trimmed || trimmed.length > MAX_LANGUAGE_TAG_CHARS) {
+    return null;
+  }
+
+  return LANGUAGE_TAG_PATTERN.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Produces a bounded, deduplicated list of safe language tags for logging.
+ * Provider arrays can be arbitrarily long or contain unsafe strings, so only
+ * a small allowlisted-looking subset is retained.
+ */
+export function sanitizeSupadataAvailableLangs(values: unknown): string[] {
+  if (!Array.isArray(values)) {
+    return [];
+  }
+
+  const sanitized: string[] = [];
+
+  for (const value of values.slice(0, MAX_AVAILABLE_LANG_CANDIDATES)) {
+    const tag = sanitizeSupadataLanguageTag(value);
+
+    if (tag !== null && !sanitized.includes(tag)) {
+      sanitized.push(tag);
+
+      if (sanitized.length >= MAX_AVAILABLE_LANGS) {
+        break;
+      }
+    }
+  }
+
+  return sanitized;
 }
 
 /**

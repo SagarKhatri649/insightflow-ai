@@ -2,9 +2,21 @@
 
 // youtube-actions.ts
 
+import { createHash } from "node:crypto";
 import { currentUser } from "@clerk/nextjs/server";
 import getDbConnection from "@/lib/db";
 import { parseYouTubeUrl } from "@/lib/youtube";
+import {
+  fetchSupadataYouTubeMetadata,
+  YOUTUBE_DURATION_SOURCE,
+  type SupadataYouTubeMetadataFetchResult,
+} from "@/lib/youtube-metadata";
+import {
+  finalizeProcessingReservationWithWorkspaceItem,
+  releaseProcessingReservation,
+  reserveProcessingAllowance,
+} from "@/lib/usage";
+import type { ProcessingFailureCode } from "@/lib/usage-policy";
 import { readChatCompletion } from "@/lib/chat-completion";
 import {
   buildTimestampSections,
@@ -18,6 +30,10 @@ import {
 import {
   buildSupadataLogFields,
   readLimitKind,
+  sanitizeErrorCode,
+  sanitizeSupadataAvailableLangs,
+  sanitizeSupadataLanguageTag,
+  sanitizeSupadataLogToken,
 } from "@/lib/supadata-diagnostics";
 import { createRequestSpacer } from "@/lib/supadata-rate-limit";
 
@@ -124,6 +140,53 @@ function providerFailureMessage() {
 
 function nonEnglishTranscriptMessage() {
   return "This video doesn't have an English transcript, so it can't be imported.";
+}
+
+function youtubeDurationLimitMessage() {
+  return "This video is longer than your plan allows for YouTube imports.";
+}
+
+function monthlyAllowanceLimitMessage() {
+  return "You've reached your monthly processing limit. Please try again next month.";
+}
+
+function importInProgressMessage() {
+  return "This YouTube video is already being imported. Please wait a moment and try again.";
+}
+
+function completedImportUnavailableMessage() {
+  return "This video was already imported, but we couldn't find it. Please try again.";
+}
+
+function importNotActiveMessage() {
+  return "This import is no longer active. Please try again.";
+}
+
+function metadataFailureMessage(
+  reason: Extract<SupadataYouTubeMetadataFetchResult, { ok: false }>["reason"],
+): string {
+  switch (reason) {
+    case "invalid_url":
+      return "Enter a valid YouTube link";
+    case "missing_api_key":
+      return "YouTube import is not available right now.";
+    case "video_id_mismatch":
+    case "platform_mismatch":
+    case "media_type_mismatch":
+    case "missing_duration":
+    case "invalid_duration":
+    case "non_positive_duration":
+    case "duration_overflow":
+      return "We couldn't verify this video's duration, so it can't be imported.";
+    case "timeout":
+      return "Checking this video is taking longer than expected. Please try again.";
+    case "network_error":
+    case "provider_error":
+    case "invalid_json":
+    case "invalid_response":
+    default:
+      return "We couldn't check this video right now. Please try again in a moment.";
+  }
 }
 
 /**
@@ -423,6 +486,26 @@ function readJobStatus(data: unknown): string | null {
   return typeof status === "string" ? status : null;
 }
 
+function safeErrorLogFields(error: unknown): {
+  name: string;
+  code?: string;
+} {
+  if (!(error instanceof Error)) {
+    return { name: "unknown" };
+  }
+
+  const name = sanitizeSupadataLogToken(error.name, "unknown");
+  const rawCode = (error as Error & { code?: unknown }).code;
+
+  if (typeof rawCode !== "string") {
+    return { name };
+  }
+
+  const code = sanitizeSupadataLogToken(rawCode, "invalid");
+
+  return code === "invalid" ? { name } : { name, code };
+}
+
 function readBillableRequests(response: Response): number | null {
   const raw = response.headers.get("x-billable-requests");
 
@@ -503,6 +586,7 @@ async function pollTranscriptJob(
   const jobEndpoint = new URL(
     `${SUPADATA_TRANSCRIPT_ENDPOINT}/${encodeURIComponent(jobId)}`,
   );
+  let lastLoggedStatus: string | null = null;
 
   for (let poll = 1; poll <= SUPADATA_MAX_POLLS; poll += 1) {
     const remaining = deadline - Date.now();
@@ -526,6 +610,11 @@ async function pollTranscriptJob(
     const data = await readJson(response);
 
     if (response.status === 404) {
+      console.error("[youtube-import] supadata:job-poll-failed", {
+        poll,
+        status: response.status,
+        code: "job-not-found",
+      });
       throw new TranscriptRequestError(
         "The transcription result expired. Please try again.",
         "job-not-found",
@@ -533,21 +622,28 @@ async function pollTranscriptJob(
     }
 
     if (response.status !== 200) {
-      const failure = providerFailureFromStatus(
-        response.status,
-        readProviderError(data),
-      );
+      const providerError = readProviderError(data);
+      console.error("[youtube-import] supadata:job-poll-failed", {
+        poll,
+        status: response.status,
+        code: sanitizeErrorCode(providerError.code),
+      });
+      const failure = providerFailureFromStatus(response.status, providerError);
       throw new TranscriptRequestError(failure.message, failure.code);
     }
 
     const status = readJobStatus(data);
+    const safeStatus = sanitizeSupadataLogToken(status, "unknown");
     const lang = readTranscriptLang(data);
 
-    console.info("[youtube-import] supadata:job", {
-      status: status ?? "unknown",
-      poll,
-      lang,
-    });
+    if (poll === 1 || safeStatus !== lastLoggedStatus) {
+      console.info("[youtube-import] supadata:job", {
+        status: safeStatus,
+        poll,
+        lang: sanitizeSupadataLanguageTag(lang),
+      });
+      lastLoggedStatus = safeStatus;
+    }
 
     if (status === "completed") {
       return {
@@ -620,8 +716,8 @@ async function fetchSupadataTranscript(
     }),
     durationMs: Date.now() - supadataStartedAt,
     billableRequests: readBillableRequests(response),
-    lang: readTranscriptLang(data),
-    availableLangs: readAvailableLangs(data),
+    lang: sanitizeSupadataLanguageTag(readTranscriptLang(data)),
+    availableLangs: sanitizeSupadataAvailableLangs(readAvailableLangs(data)),
   });
 
   if (response.status === 200) {
@@ -642,8 +738,6 @@ async function fetchSupadataTranscript(
         "invalid-job-id",
       );
     }
-
-    console.info("[youtube-import] supadata:job-created");
 
     const job = await pollTranscriptJob(jobId, apiKey, deadline);
 
@@ -922,7 +1016,7 @@ async function fetchVideoMetadata(
 
 const YOUTUBE_VIDEO_ID_INDEX = "workspace_items_user_youtube_video_id_idx";
 
-function isDuplicateYouTubeImport(error: unknown): boolean {
+function isYouTubeWorkspaceItemConflict(error: unknown): boolean {
   if (typeof error !== "object" || error === null) {
     return false;
   }
@@ -930,10 +1024,57 @@ function isDuplicateYouTubeImport(error: unknown): boolean {
   const code = (error as { code?: unknown }).code;
   const constraint = (error as { constraint?: unknown }).constraint;
 
-  return (
-    code === "23505" &&
-    (constraint === undefined || constraint === YOUTUBE_VIDEO_ID_INDEX)
-  );
+  return code === "23505" && constraint === YOUTUBE_VIDEO_ID_INDEX;
+}
+
+function buildYouTubeImportIdempotencyKey(
+  userId: string,
+  videoId: string,
+): string {
+  // Hash the authenticated user ID so the key stays bounded and does not
+  // expose raw account identifiers.
+  const userHash = createHash("sha256").update(userId).digest("hex");
+  return `youtube_import:${userHash}:${videoId}`;
+}
+
+function reservationFailureCodeForError(error: unknown): ProcessingFailureCode {
+  if (error instanceof TranscriptRequestError) {
+    if (error.code === "timeout") {
+      return "provider_timeout";
+    }
+    if (
+      error.code === "malformed-transcript" ||
+      error.code === "empty-transcript" ||
+      error.code === "transcript-too-long" ||
+      error.code === "non-english-transcript" ||
+      error.code === "malformed-job" ||
+      error.code === "invalid-job-id"
+    ) {
+      return "invalid_output";
+    }
+    return "provider_error";
+  }
+  return "internal_error";
+}
+
+async function releaseReservationSafely(params: {
+  userId: string;
+  reservationId: string;
+  failureCode: ProcessingFailureCode;
+}): Promise<void> {
+  try {
+    const result = await releaseProcessingReservation(params);
+    if (!result.updated) {
+      console.error("[youtube-import] release:not-updated", {
+        failureCode: params.failureCode,
+      });
+    }
+  } catch (error) {
+    console.error("[youtube-import] release:failed", {
+      failureCode: params.failureCode,
+      name: error instanceof Error ? error.name : "unknown",
+    });
+  }
 }
 
 /**
@@ -961,8 +1102,6 @@ export async function importYouTubeTranscriptAction({
   if (!parsed) {
     return { success: false, message: "Enter a valid YouTube link" };
   }
-
-  console.info("[youtube-import] start");
 
   const apiKey = process.env.SUPADATA_API_KEY;
   if (!apiKey) {
@@ -1007,29 +1146,164 @@ export async function importYouTubeTranscriptAction({
       return { success: true, workspaceItemId: existingItem.id };
     }
   } catch (error) {
-    console.error("Failed to look up existing workspace item:", error);
+    console.error(
+      "[youtube-import] dedupe:lookup-failed",
+      safeErrorLogFields(error),
+    );
     return {
       success: false,
       message: "Something went wrong. Please try again.",
     };
   }
 
-  const metadataPromise = fetchVideoMetadata(parsed.canonicalUrl);
+  const durationMetadata = await fetchSupadataYouTubeMetadata({
+    url: parsed.canonicalUrl,
+    apiKey,
+    reserveRequestSlot: (deadline) => supadataSpacer.reserve(deadline),
+  });
 
-  // Optional timing work runs alongside the primary request on its own budget.
-  // `loadTimestampExtras` never rejects, so this promise cannot fail the import.
-  const timestampsPromise = loadTimestampExtras(parsed.canonicalUrl, apiKey);
+  if (!durationMetadata.ok) {
+    console.error("[youtube-import] metadata:failed", {
+      reason: durationMetadata.reason,
+    });
+    return {
+      success: false,
+      message: metadataFailureMessage(durationMetadata.reason),
+    };
+  }
+
+  console.info("[youtube-import] metadata:ok", {
+    durationMs: durationMetadata.durationMs,
+  });
+
+  const idempotencyKey = buildYouTubeImportIdempotencyKey(
+    user.id,
+    parsed.videoId,
+  );
+
+  let reservationId: string | null = null;
+
+  try {
+    const reservationResult = await reserveProcessingAllowance({
+      userId: user.id,
+      operationKind: "youtube_import",
+      idempotencyKey,
+      durationMs: durationMetadata.durationMs,
+    });
+
+    if (reservationResult.status === "denied") {
+      console.info("[youtube-import] reserve:denied", {
+        reason: reservationResult.reason,
+      });
+
+      if (reservationResult.reason === "youtube_video_too_long") {
+        return { success: false, message: youtubeDurationLimitMessage() };
+      }
+
+      if (reservationResult.reason === "insufficient_allowance") {
+        return { success: false, message: monthlyAllowanceLimitMessage() };
+      }
+
+      return { success: false, message: providerFailureMessage() };
+    }
+
+    if (reservationResult.status === "invalid_reference") {
+      console.error("[youtube-import] reserve:invalid-reference", {
+        reason: reservationResult.reason,
+      });
+      return {
+        success: false,
+        message: "Something went wrong. Please try again.",
+      };
+    }
+
+    if (reservationResult.status === "replay") {
+      console.info("[youtube-import] reserve:replay", {
+        status: reservationResult.reservation.status,
+      });
+
+      if (reservationResult.reservation.status === "reserved") {
+        return { success: false, message: importInProgressMessage() };
+      }
+
+      if (reservationResult.reservation.status === "finalized") {
+        const linkedWorkspaceItemId =
+          reservationResult.reservation.workspaceItemId;
+
+        if (linkedWorkspaceItemId) {
+          return { success: true, workspaceItemId: linkedWorkspaceItemId };
+        }
+
+        try {
+          const [existingItem] = await sql`
+            SELECT id
+            FROM workspace_items
+            WHERE user_id = ${user.id}
+              AND status <> 'failed'
+              AND (
+                youtube_video_id = ${parsed.videoId}
+                OR file_url = ${parsed.canonicalUrl}
+              )
+            ORDER BY created_at DESC
+            LIMIT 1
+          `;
+
+          if (existingItem?.id) {
+            return { success: true, workspaceItemId: existingItem.id };
+          }
+        } catch (lookupError) {
+          console.error("[youtube-import] replay:lookup-failed", {
+            name: lookupError instanceof Error ? lookupError.name : "unknown",
+          });
+        }
+
+        console.error("[youtube-import] replay:integrity", {
+          reason: "finalized_without_workspace_item",
+        });
+        return {
+          success: false,
+          message: completedImportUnavailableMessage(),
+        };
+      }
+
+      return { success: false, message: importInProgressMessage() };
+    }
+
+    reservationId = reservationResult.reservation.id;
+    console.info("[youtube-import] reserve:ok", {
+      status: reservationResult.reservation.status,
+    });
+  } catch (error) {
+    console.error("[youtube-import] reserve:failed", {
+      name: error instanceof Error ? error.name : "unknown",
+    });
+    return {
+      success: false,
+      message: "Something went wrong. Please try again.",
+    };
+  }
+
+  if (!reservationId) {
+    return {
+      success: false,
+      message: "Something went wrong. Please try again.",
+    };
+  }
+
+  const activeReservationId = reservationId;
 
   try {
     const { transcript, source, lang, availableLangs } =
       await fetchSupadataTranscript(parsed.canonicalUrl, apiKey);
+    const safeLang = sanitizeSupadataLanguageTag(lang);
+    const safeAvailableLangs = sanitizeSupadataAvailableLangs(availableLangs);
 
     if (lang === null) {
       console.info("[youtube-import] transcript:lang-missing");
     } else if (!isEnglishLang(lang)) {
       console.info("[youtube-import] transcript:lang-rejected", {
-        lang,
-        availableLangs,
+        lang: safeLang,
+        availableLangs: safeAvailableLangs,
       });
 
       throw new TranscriptRequestError(
@@ -1041,16 +1315,36 @@ export async function importYouTubeTranscriptAction({
     console.info("[youtube-import] transcript:validated", {
       characters: transcript.length,
       source,
-      lang,
-      availableLangs,
+      lang: safeLang,
+      availableLangs: safeAvailableLangs,
     });
 
-    const metadata = await metadataPromise;
-    const title = metadata.title?.slice(0, MAX_FILE_NAME_CHARS).trim();
-    const fileName = title || `YouTube video ${parsed.videoId}`;
-    const channelName = metadata.channelName;
+    const [videoMetadataResult, timestampExtrasResult] =
+      await Promise.allSettled([
+        fetchVideoMetadata(parsed.canonicalUrl),
+        loadTimestampExtras(parsed.canonicalUrl, apiKey),
+      ]);
 
-    const timestampExtras = await timestampsPromise;
+    if (videoMetadataResult.status === "rejected") {
+      console.info("[youtube-import] metadata:oembed-skipped");
+    }
+    if (timestampExtrasResult.status === "rejected") {
+      console.info("[youtube-import] timestamps:skipped");
+    }
+
+    const videoMetadata =
+      videoMetadataResult.status === "fulfilled"
+        ? videoMetadataResult.value
+        : { title: null, channelName: null };
+    const timestampExtras =
+      timestampExtrasResult.status === "fulfilled"
+        ? timestampExtrasResult.value
+        : { cues: null, topics: null };
+
+    const title = videoMetadata.title?.slice(0, MAX_FILE_NAME_CHARS).trim();
+    const fileName = title || `YouTube video ${parsed.videoId}`;
+    const channelName = videoMetadata.channelName;
+
     const cuesJson = timestampExtras.cues
       ? JSON.stringify(timestampExtras.cues)
       : null;
@@ -1058,82 +1352,112 @@ export async function importYouTubeTranscriptAction({
       ? JSON.stringify(timestampExtras.topics)
       : null;
 
-    let workspaceItemId: string | undefined;
-
     try {
-      const [workspaceItem] = await sql`
-        INSERT INTO workspace_items (
-          user_id,
-          file_name,
-          file_url,
-          file_type,
+      const finalizeResult =
+        await finalizeProcessingReservationWithWorkspaceItem({
+          userId: user.id,
+          reservationId: activeReservationId,
+          fileName,
+          fileUrl: parsed.canonicalUrl,
           transcript,
-          status,
-          youtube_video_id,
-          youtube_channel_name,
-          youtube_transcript_cues,
-          youtube_timestamps
-        )
-        VALUES (
-          ${user.id},
-          ${fileName},
-          ${parsed.canonicalUrl},
-          'video/youtube',
-          ${transcript},
-          'transcribed',
-          ${parsed.videoId},
-          ${channelName},
-          ${cuesJson}::jsonb,
-          ${topicsJson}::jsonb
-        )
-        RETURNING id
-      `;
+          youtubeVideoId: parsed.videoId,
+          youtubeChannelName: channelName,
+          youtubeTranscriptCuesJson: cuesJson,
+          youtubeTimestampsJson: topicsJson,
+          durationMs: durationMetadata.durationMs,
+          durationSource: YOUTUBE_DURATION_SOURCE,
+        });
 
-      workspaceItemId = workspaceItem?.id;
+      if (finalizeResult.status === "finalized") {
+        console.info("[youtube-import] finalize:ok");
+        return {
+          success: true,
+          workspaceItemId: finalizeResult.workspaceItemId,
+        };
+      }
+
+      console.error("[youtube-import] finalize:not-eligible");
+      await releaseReservationSafely({
+        userId: user.id,
+        reservationId: activeReservationId,
+        failureCode: "cancelled",
+      });
+      return { success: false, message: importNotActiveMessage() };
     } catch (error) {
-      if (isDuplicateYouTubeImport(error)) {
+      if (isYouTubeWorkspaceItemConflict(error)) {
+        console.info("[youtube-import] finalize:conflict");
+
+        await releaseReservationSafely({
+          userId: user.id,
+          reservationId: activeReservationId,
+          failureCode: "cancelled",
+        });
+
         try {
           const [existingItem] = await sql`
             SELECT id
             FROM workspace_items
             WHERE user_id = ${user.id}
-              AND youtube_video_id = ${parsed.videoId}
+              AND status <> 'failed'
+              AND (
+                youtube_video_id = ${parsed.videoId}
+                OR file_url = ${parsed.canonicalUrl}
+              )
             ORDER BY created_at DESC
             LIMIT 1
           `;
 
           if (existingItem?.id) {
-            console.info("[youtube-import] insert:conflict", {
-              resolved: true,
-            });
+            console.info("[youtube-import] finalize:conflict-resolved");
             return { success: true, workspaceItemId: existingItem.id };
           }
         } catch (lookupError) {
-          console.error(
-            "Failed to resolve duplicate YouTube import:",
-            lookupError,
-          );
+          console.error("[youtube-import] finalize:conflict-lookup-failed", {
+            name: lookupError instanceof Error ? lookupError.name : "unknown",
+          });
         }
+
+        console.error("[youtube-import] finalize:conflict-unresolved");
+        return {
+          success: false,
+          message: "Failed to save the imported video",
+        };
       }
 
-      console.error("Failed to save imported workspace item:", error);
-      return { success: false, message: "Failed to save the imported video" };
+      console.error("[youtube-import] finalize:failed", {
+        name: error instanceof Error ? error.name : "unknown",
+      });
+
+      await releaseReservationSafely({
+        userId: user.id,
+        reservationId: activeReservationId,
+        failureCode: "internal_error",
+      });
+      return {
+        success: false,
+        message: "Failed to save the imported video",
+      };
     }
-
-    if (!workspaceItemId) {
-      return { success: false, message: "Failed to save the imported video" };
-    }
-
-    console.info("[youtube-import] insert:ok", { created: true });
-
-    return { success: true, workspaceItemId };
   } catch (error) {
+    const failureCode = reservationFailureCodeForError(error);
+    const message =
+      error instanceof TranscriptRequestError
+        ? error.message
+        : providerFailureMessage();
+
     if (error instanceof TranscriptRequestError) {
       console.error("[youtube-import] failed", { code: error.code });
-      return { success: false, message: error.message };
+    } else {
+      console.error("[youtube-import] failed", {
+        name: error instanceof Error ? error.name : "unknown",
+      });
     }
 
-    console.error("Failed to import YouTube transcript:", error);
-    return { success: false, message: providerFailureMessage() };
+    await releaseReservationSafely({
+      userId: user.id,
+      reservationId: activeReservationId,
+      failureCode,
+    });
+    return { success: false, message };
   }
 }

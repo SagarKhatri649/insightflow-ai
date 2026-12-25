@@ -417,8 +417,7 @@ export default function UploadForm({
                             Upload a meeting or interview recording
                           </h2>
                           <p className="mt-1 text-body-sm text-text-secondary">
-                            Your first upload is free to preview: its first 30
-                            minutes
+                            Upload a recording to turn it into a transcript.
                           </p>
                         </div>
                       </div>
