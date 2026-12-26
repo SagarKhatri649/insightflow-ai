@@ -13,6 +13,7 @@ import {
   resolveChatFailureMessage,
   resolveChatRequestId,
   resolveSuggestedRequestId,
+  shouldClearSuggestedRequestId,
   tryBeginSuggestedRequest,
   type ChatRequestRow,
 } from "../lib/chat-request";
@@ -644,5 +645,28 @@ describe("suggested-answer request ids and duplicate prevention", () => {
     assert.equal(tryBeginSuggestedRequest(inFlight, QUESTION), true);
     assert.equal(tryBeginSuggestedRequest(inFlight, SECOND_QUESTION), true);
     assert.equal(tryBeginSuggestedRequest(inFlight, QUESTION), false);
+  });
+});
+
+describe("suggested-answer retry state", () => {
+  it("clears the pending request id only for a terminal request conflict", () => {
+    assert.equal(
+      shouldClearSuggestedRequestId({
+        success: false,
+        reason: "request-conflict",
+      }),
+      true,
+    );
+  });
+
+  it("retains the pending request id for transient, limit, and in-progress outcomes", () => {
+    for (const result of [
+      { success: false, message: "Please wait.", reason: "in-progress" },
+      { success: false, message: "Limit reached.", reason: "limit-reached" },
+      { success: false, message: "Failed to generate an answer." },
+      { success: true, answer: "Stored answer." },
+    ]) {
+      assert.equal(shouldClearSuggestedRequestId(result), false);
+    }
   });
 });

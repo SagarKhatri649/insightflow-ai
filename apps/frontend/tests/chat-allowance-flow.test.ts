@@ -7,7 +7,9 @@ import { describe, it } from "node:test";
 import {
   classifySuggestedAllowanceReservation,
   runChatAllowanceAnswer,
+  runSuggestedAllowanceAnswer,
   type ChatAllowanceReserveOutcome,
+  type SuggestedAllowanceReservationResult,
 } from "../lib/chat-allowance-flow";
 import {
   completeChatTurnAllowanceQuery,
@@ -254,73 +256,242 @@ describe("suggested-answer allowance", () => {
     workspaceItemId: "11111111-1111-4111-8111-111111111111",
     reservationId: "22222222-2222-4222-8222-222222222222",
     requestId: "33333333-3333-4333-8333-333333333333",
+    answer: "The original grounded answer.",
+    question: "Summarize the main points",
   };
 
-  it("maps a fresh reservation to its reservation ID", () => {
-    assert.deepEqual(
-      classifySuggestedAllowanceReservation({
-        status: "reserved",
-        reservation: { id: ids.reservationId },
-      }),
-      { status: "reserved", reservationId: ids.reservationId },
-    );
-  });
-
-  it("rejects a completed replay without generating another answer", async () => {
-    const decision = classifySuggestedAllowanceReservation({
+  function completedReplay(
+    overrides: {
+      readonly status?: string;
+      readonly kind?: string;
+      readonly chatMessageId?: string | null;
+      readonly answer?: string | null;
+      readonly question?: string | null;
+    } = {},
+  ): SuggestedAllowanceReservationResult {
+    const hasReplay = "answer" in overrides || "question" in overrides;
+    const replay = {
+      answer: "answer" in overrides ? (overrides.answer ?? null) : ids.answer,
+      question:
+        "question" in overrides ? (overrides.question ?? null) : ids.question,
+    };
+    return {
       status: "replay",
-      reservation: { status: "complete" },
-    });
-    assert.deepEqual(decision, { status: "request-conflict" });
-    if (decision.status !== "request-conflict") {
-      throw new Error("Expected the completed replay to be rejected");
-    }
+      reservation: {
+        status: overrides.status ?? "complete",
+        kind: overrides.kind ?? "suggested",
+        chatMessageId: overrides.chatMessageId ?? null,
+      },
+      ...(hasReplay ? { suggestedReplay: replay } : { suggestedReplay: null }),
+    };
+  }
 
-    const calls: string[] = [];
-    const outcome = await runChatAllowanceAnswer({
-      reserveAllowance: async () => ({ status: decision.status }),
+  function suggestionDeps(
+    calls: string[],
+    reserveResult: SuggestedAllowanceReservationResult,
+  ) {
+    return {
+      reserveAllowance: async () => {
+        calls.push("reserve");
+        return reserveResult;
+      },
+      question: ids.question,
       generateAnswer: async () => {
         calls.push("generate");
-        return "should not be generated";
+        return "newly generated answer";
       },
-      completeAnswer: async () => {
-        calls.push("complete");
+      completeAnswer: async (answer: string) => {
+        calls.push(`complete:${answer}`);
         return { counted: true };
       },
       releaseAttempt: async () => {
         calls.push("release");
       },
+    };
+  }
+
+  it("maps a fresh reservation to its reservation ID", () => {
+    assert.deepEqual(
+      classifySuggestedAllowanceReservation(
+        {
+          status: "reserved",
+          reservation: { id: ids.reservationId },
+        },
+        ids.question,
+      ),
+      { status: "reserved", reservationId: ids.reservationId },
+    );
+  });
+
+  it("returns the stored answer on a matching completed replay without generating, completing, or releasing", async () => {
+    const replay: SuggestedAllowanceReservationResult = {
+      status: "replay",
+      reservation: {
+        status: "complete",
+        kind: "suggested",
+        chatMessageId: null,
+      },
+      suggestedReplay: {
+        answer: ids.answer,
+        question: ids.question,
+      },
+    };
+
+    assert.deepEqual(
+      classifySuggestedAllowanceReservation(replay, `  ${ids.question}  `),
+      { status: "replayed", answer: ids.answer },
+    );
+
+    const calls: string[] = [];
+    const outcome = await runSuggestedAllowanceAnswer(
+      suggestionDeps(calls, replay),
+    );
+
+    assert.deepEqual(outcome, { status: "replayed", answer: ids.answer });
+    assert.deepEqual(calls, ["reserve"]);
+  });
+
+  it("returns a terminal conflict for a mismatched question without calling the provider", async () => {
+    const replay = completedReplay({
+      answer: "An answer for a different question.",
+      question: "What are the key takeaways?",
     });
 
-    assert.deepEqual(outcome, { status: "request-conflict" });
-    assert.deepEqual(calls, ["release"]);
+    assert.deepEqual(
+      classifySuggestedAllowanceReservation(replay, ids.question),
+      {
+        status: "request-conflict",
+        reason: "question_mismatch",
+      },
+    );
+
+    const calls: string[] = [];
+    const outcome = await runSuggestedAllowanceAnswer(
+      suggestionDeps(calls, replay),
+    );
+
+    assert.deepEqual(outcome, {
+      status: "request-conflict",
+      reason: "question_mismatch",
+    });
+    assert.deepEqual(calls, ["reserve"]);
+  });
+
+  it("treats legacy completed rows without recoverable content as a terminal conflict", async () => {
+    for (const replay of [
+      completedReplay({ answer: null, question: null }),
+      completedReplay({ answer: "   ", question: null }),
+      completedReplay({ answer: ids.answer, question: "  " }),
+    ]) {
+      assert.deepEqual(
+        classifySuggestedAllowanceReservation(replay, ids.question),
+        { status: "request-conflict", reason: "legacy" },
+      );
+
+      const calls: string[] = [];
+      const outcome = await runSuggestedAllowanceAnswer(
+        suggestionDeps(calls, replay),
+      );
+      assert.deepEqual(outcome, {
+        status: "request-conflict",
+        reason: "legacy",
+      });
+      assert.deepEqual(calls, ["reserve"]);
+    }
+  });
+
+  it("rejects replay metadata whose kind, status, or chat reference does not match", () => {
+    assert.deepEqual(
+      classifySuggestedAllowanceReservation(
+        completedReplay({ kind: "chat" }),
+        ids.question,
+      ),
+      { status: "request-conflict", reason: "kind_mismatch" },
+    );
+    assert.deepEqual(
+      classifySuggestedAllowanceReservation(
+        completedReplay({ status: "pending" }),
+        ids.question,
+      ),
+      { status: "in-progress" },
+    );
+    assert.deepEqual(
+      classifySuggestedAllowanceReservation(
+        completedReplay({
+          status: "pending",
+          chatMessageId: ids.reservationId,
+        }),
+        ids.question,
+      ),
+      { status: "request-conflict", reason: "kind_mismatch" },
+    );
+    assert.deepEqual(
+      classifySuggestedAllowanceReservation(
+        completedReplay({
+          chatMessageId: ids.reservationId,
+        }),
+        ids.question,
+      ),
+      { status: "request-conflict", reason: "kind_mismatch" },
+    );
+    assert.deepEqual(
+      classifySuggestedAllowanceReservation(
+        completedReplay({ status: "released" }),
+        ids.question,
+      ),
+      { status: "request-conflict", reason: "legacy" },
+    );
   });
 
   it("treats a pending replay as in progress and a failed reservation as limit or unavailable", () => {
     assert.deepEqual(
-      classifySuggestedAllowanceReservation({
-        status: "replay",
-        reservation: { status: "pending" },
-      }),
+      classifySuggestedAllowanceReservation(
+        {
+          status: "replay",
+          reservation: {
+            status: "pending",
+            kind: "suggested",
+            chatMessageId: null,
+          },
+        },
+        ids.question,
+      ),
       { status: "in-progress" },
     );
     assert.deepEqual(
-      classifySuggestedAllowanceReservation({
-        status: "denied",
-        reason: "limit_reached",
-      }),
+      classifySuggestedAllowanceReservation(
+        { status: "denied", reason: "limit_reached" },
+        ids.question,
+      ),
       { status: "limit-reached" },
     );
     assert.deepEqual(
-      classifySuggestedAllowanceReservation({
-        status: "denied",
-        reason: "not_found",
-      }),
+      classifySuggestedAllowanceReservation(
+        { status: "denied", reason: "not_found" },
+        ids.question,
+      ),
       { status: "unavailable" },
     );
   });
 
-  it("builds a fenced completion query for suggested reservations only", () => {
+  it("does not generate or release anything for an in-progress or canceled reservation", async () => {
+    for (const replay of [
+      completedReplay({ status: "pending" }),
+      { status: "denied", reason: "limit_reached" } as const,
+      { status: "request_conflict" } as const,
+      { status: "invalid_reference" } as const,
+    ]) {
+      const calls: string[] = [];
+      const outcome = await runSuggestedAllowanceAnswer(
+        suggestionDeps(calls, replay),
+      );
+      assert.notEqual(outcome.status, "answered");
+      assert.notEqual(outcome.status, "replayed");
+      assert.deepEqual(calls, ["reserve"]);
+    }
+  });
+
+  it("builds a fenced completion query that stores answer and question atomically", () => {
     let capturedSql = "";
     let capturedParams: unknown[] = [];
 
@@ -332,29 +503,153 @@ describe("suggested-answer allowance", () => {
     }, ids);
 
     assert.equal(result, sentinel);
+    assert.match(capturedSql, /status = 'complete'/);
+    assert.match(capturedSql, /completed_at = \(now\(\) AT TIME ZONE 'utc'\)/);
+    assert.match(capturedSql, /suggested_answer = \?/);
+    assert.match(capturedSql, /suggested_question = \?/);
     assert.match(capturedSql, /a\.kind = 'suggested'/);
     assert.match(capturedSql, /a\.chat_message_id IS NULL/);
     assert.match(capturedSql, /a\.status = 'pending'/);
     assert.match(capturedSql, /a\.id = \?::uuid/);
+    assert.match(capturedSql, /a\.user_id = \?/);
     assert.match(capturedSql, /a\.workspace_item_id = \?::uuid/);
     assert.match(capturedSql, /a\.request_id = \?::uuid/);
     assert.ok(capturedParams.includes(ids.reservationId));
     assert.ok(capturedParams.includes(ids.workspaceItemId));
     assert.ok(capturedParams.includes(ids.requestId));
     assert.ok(capturedParams.includes(ids.userId));
+    assert.ok(capturedParams.includes(ids.answer));
+    assert.ok(capturedParams.includes(ids.question));
   });
 
-  it("rejects malformed suggested completion identifiers before building SQL", () => {
+  it("rejects malformed suggested completion identifiers or replay content before building SQL", () => {
     for (const params of [
       { ...ids, reservationId: "not-a-uuid" },
       { ...ids, workspaceItemId: "not-a-uuid" },
       { ...ids, requestId: "not-a-uuid" },
       { ...ids, userId: " " },
+      { ...ids, answer: "   " },
+      { ...ids, question: "" },
+      { ...ids, question: ` ${ids.question} ` },
     ]) {
       assert.throws(
         () => completeSuggestedAllowanceQuery(() => "unreachable", params),
         TypeError,
       );
     }
+  });
+
+  it("releases and returns no answer when atomic completion is not counted or throws", async () => {
+    const reserveResult: SuggestedAllowanceReservationResult = {
+      status: "reserved",
+      reservation: { id: ids.reservationId },
+    };
+
+    for (const failMode of ["uncounted", "throws"] as const) {
+      const calls: string[] = [];
+      const outcome = await runSuggestedAllowanceAnswer({
+        ...suggestionDeps(calls, reserveResult),
+        completeAnswer: async (answer: string) => {
+          calls.push(`complete:${answer}`);
+          if (failMode === "throws") {
+            throw new Error("transaction rolled back");
+          }
+          return { counted: false };
+        },
+      });
+
+      assert.equal(outcome.status, "completion-failed");
+      assert.deepEqual(calls, [
+        "reserve",
+        "generate",
+        "complete:newly generated answer",
+        "release",
+      ]);
+    }
+  });
+
+  it("handles a duplicate concurrent request as in progress, then replays the stored answer", async () => {
+    let state: "new" | "pending" | "complete" = "new";
+    let storedAnswer = "";
+    let providerCalls = 0;
+    let completionCalls = 0;
+    let releaseCalls = 0;
+    let resolveGeneration: ((answer: string) => void) | undefined;
+    const generation = new Promise<string>((resolve) => {
+      resolveGeneration = resolve;
+    });
+
+    const deps = {
+      question: ids.question,
+      reserveAllowance:
+        async (): Promise<SuggestedAllowanceReservationResult> => {
+          if (state === "new") {
+            state = "pending";
+            return {
+              status: "reserved",
+              reservation: { id: ids.reservationId },
+            };
+          }
+          if (state === "pending") {
+            return {
+              status: "replay",
+              reservation: {
+                status: "pending",
+                kind: "suggested",
+                chatMessageId: null,
+              },
+            };
+          }
+          return {
+            status: "replay",
+            reservation: {
+              status: "complete",
+              kind: "suggested",
+              chatMessageId: null,
+            },
+            suggestedReplay: {
+              answer: storedAnswer,
+              question: ids.question,
+            },
+          };
+        },
+      generateAnswer: async () => {
+        providerCalls += 1;
+        return generation;
+      },
+      completeAnswer: async (answer: string) => {
+        completionCalls += 1;
+        storedAnswer = answer;
+        state = "complete";
+        return { counted: true };
+      },
+      releaseAttempt: async () => {
+        releaseCalls += 1;
+      },
+    };
+
+    const first = runSuggestedAllowanceAnswer(deps);
+    const duplicate = await runSuggestedAllowanceAnswer(deps);
+    assert.deepEqual(duplicate, { status: "in-progress" });
+    assert.equal(providerCalls, 1);
+    assert.equal(completionCalls, 0);
+    assert.equal(releaseCalls, 0);
+
+    if (!resolveGeneration) {
+      throw new Error("Expected a pending generation resolver");
+    }
+    resolveGeneration(ids.answer);
+    assert.deepEqual(await first, { status: "answered", answer: ids.answer });
+    assert.equal(providerCalls, 1);
+    assert.equal(completionCalls, 1);
+    assert.equal(releaseCalls, 0);
+
+    assert.deepEqual(await runSuggestedAllowanceAnswer(deps), {
+      status: "replayed",
+      answer: ids.answer,
+    });
+    assert.equal(providerCalls, 1);
+    assert.equal(completionCalls, 1);
+    assert.equal(releaseCalls, 0);
   });
 });

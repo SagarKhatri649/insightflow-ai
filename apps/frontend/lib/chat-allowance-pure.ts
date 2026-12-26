@@ -35,6 +35,10 @@ export type CompleteSuggestedAllowanceParams = {
   readonly workspaceItemId: string;
   readonly reservationId: string;
   readonly requestId: string;
+  /** Generated suggested answer persisted with the completion transition. */
+  readonly answer: string;
+  /** Normalized question bound to this request for replay verification. */
+  readonly question: string;
 };
 
 export type ReservedChatAllowanceSummaryRow = {
@@ -63,6 +67,24 @@ function assertRequestId(requestId: string): void {
 function assertChatMessageId(chatMessageId: string): void {
   if (!isValidUsageUuid(chatMessageId)) {
     throw new TypeError("chatMessageId must be a valid UUID");
+  }
+}
+
+function assertSuggestedAnswer(answer: string): void {
+  if (typeof answer !== "string" || answer.trim().length === 0) {
+    throw new TypeError("A non-empty suggested answer is required");
+  }
+}
+
+function assertSuggestedQuestion(question: string): void {
+  if (
+    typeof question !== "string" ||
+    question.length === 0 ||
+    question !== question.trim()
+  ) {
+    throw new TypeError(
+      "A non-empty normalized suggested question is required",
+    );
   }
 }
 
@@ -179,7 +201,8 @@ export function completeChatTurnAllowanceQuery<Result>(
  * Builds the completion query for a suggested-answer reservation. Suggested
  * answers do not persist chat messages, so completion is a single fenced
  * update of the exact pending reservation. It verifies ownership, request
- * identity, kind and the absence of a chat-message reference.
+ * identity, kind and the absence of a chat-message reference, and stores the
+ * answer plus its normalized question in the same atomic transition.
  */
 export function completeSuggestedAllowanceQuery<Result>(
   query: ChatAllowanceQuery<Result>,
@@ -191,12 +214,16 @@ export function completeSuggestedAllowanceQuery<Result>(
     throw new TypeError("reservationId must be a valid UUID");
   }
   assertRequestId(params.requestId);
+  assertSuggestedAnswer(params.answer);
+  assertSuggestedQuestion(params.question);
 
   return query`
     UPDATE public.chat_allowance_reservations AS a
     SET
       status = 'complete',
-      completed_at = (now() AT TIME ZONE 'utc')
+      completed_at = (now() AT TIME ZONE 'utc'),
+      suggested_answer = ${params.answer},
+      suggested_question = ${params.question}
     WHERE a.id = ${params.reservationId}::uuid
       AND a.user_id = ${params.userId}
       AND a.workspace_item_id = ${params.workspaceItemId}::uuid

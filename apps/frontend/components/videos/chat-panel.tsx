@@ -22,6 +22,7 @@ import {
   resolveChatFailureMessage,
   resolveChatRequestId,
   resolveSuggestedRequestId,
+  shouldClearSuggestedRequestId,
   tryBeginSuggestedRequest,
   type ChatRequestIdState,
 } from "@/lib/chat-request";
@@ -295,7 +296,11 @@ export default function ChatPanel({
           [question]: { status: "ready", answer: result.answer },
         }));
       } else {
-        // Retain the pending request ID so retrying this suggestion reuses it.
+        // Clear only a terminal conflict; transient failures and in-progress
+        // responses retain the pending request ID for an idempotent retry.
+        if (shouldClearSuggestedRequestId(result)) {
+          delete pendingSuggestedRequestsRef.current[questionKey];
+        }
         setSuggestedAnswers((previous) => ({
           ...previous,
           [question]: {

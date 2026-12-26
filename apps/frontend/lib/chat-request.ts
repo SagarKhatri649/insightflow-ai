@@ -246,6 +246,18 @@ export function resolveChatFailureMessage(result: {
     : result.message;
 }
 
+/**
+ * Only a terminal server conflict clears the retained suggested-answer request
+ * ID. Transient failures, limits, and in-progress responses must keep it so a
+ * retry stays idempotent.
+ */
+export function shouldClearSuggestedRequestId(result: {
+  readonly success: boolean;
+  readonly reason?: string;
+}): boolean {
+  return !result.success && result.reason === "request-conflict";
+}
+
 export type PendingSuggestedRequestMap = Readonly<
   Record<string, ChatRequestIdState>
 >;

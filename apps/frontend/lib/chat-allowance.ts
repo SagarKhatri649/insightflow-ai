@@ -38,6 +38,13 @@ type ChatAllowanceDbRow = {
   kind: string;
   chat_message_id: string | null;
   status: string;
+  suggested_answer?: string | null;
+  suggested_question?: string | null;
+};
+
+export type ChatAllowanceReplayMetadata = {
+  readonly answer: string | null;
+  readonly question: string | null;
 };
 
 export type ChatAllowanceReservation = {
@@ -69,6 +76,7 @@ export type ReserveChatAllowanceResult =
   | {
       readonly status: "replay";
       readonly reservation: ChatAllowanceReservation;
+      readonly suggestedReplay: ChatAllowanceReplayMetadata;
       readonly summary: ChatAllowanceSummary;
     }
   | {
@@ -151,6 +159,19 @@ function rowToChatReservation(
   };
 }
 
+function rowToSuggestedReplay(
+  row: ChatAllowanceDbRow,
+): ChatAllowanceReplayMetadata {
+  return {
+    answer:
+      typeof row.suggested_answer === "string" ? row.suggested_answer : null,
+    question:
+      typeof row.suggested_question === "string"
+        ? row.suggested_question
+        : null,
+  };
+}
+
 function buildSummary(
   limit: number,
   pendingCount: number,
@@ -192,7 +213,10 @@ async function loadActiveChatReservation(
     workspaceItemId: string;
     requestId: string;
   },
-): Promise<ChatAllowanceReservation | null> {
+): Promise<{
+  reservation: ChatAllowanceReservation;
+  suggestedReplay: ChatAllowanceReplayMetadata;
+} | null> {
   const rows = (await sql`
     SELECT
       id,
@@ -201,7 +225,9 @@ async function loadActiveChatReservation(
       request_id,
       kind,
       chat_message_id,
-      status
+      status,
+      suggested_answer,
+      suggested_question
     FROM public.chat_allowance_reservations
     WHERE workspace_item_id = ${params.workspaceItemId}::uuid
       AND user_id = ${params.userId}
@@ -212,7 +238,12 @@ async function loadActiveChatReservation(
   `) as ChatAllowanceDbRow[];
 
   const row = rows[0];
-  return row ? rowToChatReservation(row) : null;
+  return row
+    ? {
+        reservation: rowToChatReservation(row),
+        suggestedReplay: rowToSuggestedReplay(row),
+      }
+    : null;
 }
 
 async function loadSummary(
@@ -335,7 +366,9 @@ export async function reserveChatAllowance(
             request_id,
             kind,
             chat_message_id,
-            status
+            status,
+            suggested_answer,
+            suggested_question
           FROM public.chat_allowance_reservations
           WHERE workspace_item_id = ${params.workspaceItemId}::uuid
             AND user_id = ${params.userId}
@@ -452,6 +485,7 @@ export async function reserveChatAllowance(
         return {
           status: "replay",
           reservation: existing,
+          suggestedReplay: rowToSuggestedReplay(existingRow),
           summary,
         };
       }
@@ -542,7 +576,7 @@ export async function reserveChatAllowance(
           params.workspaceItemId,
         );
         const action = decideChatAllowanceAction(
-          existing,
+          existing.reservation,
           requestDescriptor,
           summary.pendingCount + summary.completedCount,
           summary.limit,
@@ -550,7 +584,8 @@ export async function reserveChatAllowance(
         if (action === "replay") {
           return {
             status: "replay",
-            reservation: existing,
+            reservation: existing.reservation,
+            suggestedReplay: existing.suggestedReplay,
             summary,
           };
         }
@@ -626,6 +661,8 @@ export async function completeSuggestedChatAllowance(params: {
   workspaceItemId: string;
   reservationId: string;
   requestId: string;
+  answer: string;
+  question: string;
 }): Promise<ChatAllowanceMutationResult> {
   assertUserId(params.userId);
   const sql = await getDbConnection();
@@ -634,6 +671,8 @@ export async function completeSuggestedChatAllowance(params: {
     workspaceItemId: params.workspaceItemId,
     reservationId: params.reservationId,
     requestId: params.requestId,
+    answer: params.answer,
+    question: params.question,
   })) as ChatAllowanceDbRow[];
 
   const row = rows[0];

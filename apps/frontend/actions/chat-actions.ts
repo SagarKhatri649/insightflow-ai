@@ -27,8 +27,8 @@ import {
   reserveChatAllowance,
 } from "@/lib/chat-allowance";
 import {
-  classifySuggestedAllowanceReservation,
   runChatAllowanceAnswer,
+  runSuggestedAllowanceAnswer,
   type ChatAllowanceReserveOutcome,
 } from "@/lib/chat-allowance-flow";
 
@@ -1130,8 +1130,11 @@ type SuggestedAnswerResult =
   | {
       success: false;
       message: string;
-      /** Stable code the client uses to show the allowance-limit copy. */
-      reason?: "limit-reached";
+      /**
+       * Stable code the client uses to show the allowance-limit copy or to
+       * clear a request ID that the server has terminally completed/conflicted.
+       */
+      reason?: "limit-reached" | "request-conflict";
     };
 
 /**
@@ -1174,7 +1177,7 @@ export async function getSuggestedAnswerAction({
     return { success: false, message: "Question cannot be empty" };
   }
 
-  const trimmedQuestion = question.trim();
+  const trimmedQuestion = normalizeChatQuestion(question);
   if (trimmedQuestion.length > MAX_CHAT_QUESTION_CHARS) {
     return {
       success: false,
@@ -1261,21 +1264,19 @@ export async function getSuggestedAnswerAction({
       trimmedQuestion,
     );
 
-    const outcome = await runChatAllowanceAnswer<string>({
-      reserveAllowance: async (): Promise<ChatAllowanceReserveOutcome> => {
+    const outcome = await runSuggestedAllowanceAnswer({
+      question: trimmedQuestion,
+      reserveAllowance: async () => {
         const allowance = await reserveChatAllowance({
           userId: user.id,
           workspaceItemId,
           requestId: effectiveRequestId,
           kind: "suggested",
         });
-
-        const decision = classifySuggestedAllowanceReservation(allowance);
-        if (decision.status === "reserved") {
-          allowanceReservationId = decision.reservationId;
-          return { status: "reserved" };
+        if (allowance.status === "reserved") {
+          allowanceReservationId = allowance.reservation.id;
         }
-        return { status: decision.status };
+        return allowance;
       },
       generateAnswer: async () => {
         const completion = await openai.chat.completions.create(
@@ -1291,7 +1292,7 @@ export async function getSuggestedAnswerAction({
         const answer = readChatCompletion(completion);
         return answer || null;
       },
-      completeAnswer: async () => {
+      completeAnswer: async (answer) => {
         if (!allowanceReservationId) {
           return { counted: false };
         }
@@ -1301,15 +1302,17 @@ export async function getSuggestedAnswerAction({
           workspaceItemId,
           reservationId: allowanceReservationId,
           requestId: effectiveRequestId,
+          answer,
+          question: trimmedQuestion,
         });
         return { counted: completed.updated };
       },
       releaseAttempt,
     });
 
-    if (outcome.status === "answered") {
+    if (outcome.status === "replayed" || outcome.status === "answered") {
       // Only the allowance ledger is written; suggested answers never enter
-      // chat history.
+      // chat history. Replays return the stored answer without a new charge.
       return { success: true, answer: outcome.answer };
     }
 
@@ -1336,6 +1339,7 @@ export async function getSuggestedAnswerAction({
         success: false,
         message:
           "This request was already answered or cannot be reused. Please start a new request.",
+        reason: "request-conflict",
       };
     }
 
