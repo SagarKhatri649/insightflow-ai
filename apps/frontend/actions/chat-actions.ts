@@ -20,6 +20,17 @@ import {
   isValidChatRequestId,
   normalizeChatQuestion,
 } from "@/lib/chat-request";
+import {
+  completeChatTurnAllowanceQuery,
+  completeSuggestedChatAllowance,
+  releaseChatAllowance,
+  reserveChatAllowance,
+} from "@/lib/chat-allowance";
+import {
+  classifySuggestedAllowanceReservation,
+  runChatAllowanceAnswer,
+  type ChatAllowanceReserveOutcome,
+} from "@/lib/chat-allowance-flow";
 
 /**
  * Transcript ceiling for chat. Matches the ingestion limit so any transcript
@@ -122,7 +133,11 @@ type AskQuestionResult =
       success: false;
       message: string;
       /** Stable code for the turn-acquisition outcomes the client must handle. */
-      reason?: "in-progress" | "request-conflict" | "incomplete-turn";
+      reason?:
+        | "in-progress"
+        | "request-conflict"
+        | "incomplete-turn"
+        | "limit-reached";
     };
 
 type ChatMessageRow = {
@@ -325,9 +340,7 @@ Rules:
       role: message.role as "user" | "assistant",
       content: message.content,
     })),
-    ...(coverageNote
-      ? [{ role: "user" as const, content: coverageNote }]
-      : []),
+    ...(coverageNote ? [{ role: "user" as const, content: coverageNote }] : []),
     {
       role: "user" as const,
       content: question,
@@ -364,6 +377,7 @@ type ReservationOutcome =
 type CompletedTurn = {
   questionCreatedAt: string;
   answerCreatedAt: string;
+  allowanceCompleted: boolean;
   reservationCompleted: boolean;
   assistantPersisted: boolean;
 };
@@ -610,13 +624,18 @@ async function acquireChatTurn(
 }
 
 /**
- * Atomically completes the exact reservation and inserts its answer. The
- * assistant insert only runs when the token-conditioned update matched, so a
- * stale attempt can never append an answer to a replacement reservation.
+ * Atomically completes the exact chat turn and its allowance reservation.
+ *
+ * The first statement locks and completes the pending allowance only while the
+ * exact pending user message still matches it. The user-message promotion and
+ * assistant insert are both conditional on that completed allowance, so a
+ * released or mismatched reservation leaves all three records unchanged. Any
+ * database error rolls the whole transaction back.
  */
 async function completeChatTurn(
   sql: DbClient,
   params: {
+    allowanceReservationId: string;
     reservationId: string;
     workspaceItemId: string;
     userId: string;
@@ -625,16 +644,34 @@ async function completeChatTurn(
   },
 ): Promise<CompletedTurn> {
   const txnResults = await sql.transaction((txn) => [
+    completeChatTurnAllowanceQuery(txn, {
+      userId: params.userId,
+      workspaceItemId: params.workspaceItemId,
+      reservationId: params.allowanceReservationId,
+      chatMessageId: params.reservationId,
+      requestId: params.requestId,
+    }),
     txn`
-      UPDATE public.chat_messages
+      UPDATE public.chat_messages AS m
       SET status = 'complete'
-      WHERE id = ${params.reservationId}
-        AND workspace_item_id = ${params.workspaceItemId}
-        AND user_id = ${params.userId}
-        AND role = 'user'
-        AND status = 'pending'
-        AND request_id = ${params.requestId}
-      RETURNING EXTRACT(EPOCH FROM created_at) AS created_at_epoch
+      WHERE m.id = ${params.reservationId}
+        AND m.workspace_item_id = ${params.workspaceItemId}
+        AND m.user_id = ${params.userId}
+        AND m.role = 'user'
+        AND m.status = 'pending'
+        AND m.request_id = ${params.requestId}
+        AND EXISTS (
+          SELECT 1
+          FROM public.chat_allowance_reservations AS a
+          WHERE a.id = ${params.allowanceReservationId}::uuid
+            AND a.workspace_item_id = ${params.workspaceItemId}::uuid
+            AND a.user_id = ${params.userId}
+            AND a.request_id = ${params.requestId}::uuid
+            AND a.kind = 'chat'
+            AND a.status = 'complete'
+            AND a.chat_message_id = m.id
+        )
+      RETURNING EXTRACT(EPOCH FROM m.created_at) AS created_at_epoch
     `,
     txn`
       INSERT INTO public.chat_messages
@@ -645,47 +682,39 @@ async function completeChatTurn(
              (now() AT TIME ZONE 'utc')
       WHERE EXISTS (
         SELECT 1
-        FROM public.chat_messages
-        WHERE id = ${params.reservationId}
-          AND workspace_item_id = ${params.workspaceItemId}
-          AND user_id = ${params.userId}
-          AND role = 'user'
-          AND status = 'complete'
-          AND request_id = ${params.requestId}
+        FROM public.chat_messages AS m
+        WHERE m.id = ${params.reservationId}
+          AND m.workspace_item_id = ${params.workspaceItemId}
+          AND m.user_id = ${params.userId}
+          AND m.role = 'user'
+          AND m.status = 'complete'
+          AND m.request_id = ${params.requestId}
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM public.chat_allowance_reservations AS a
+        WHERE a.id = ${params.allowanceReservationId}::uuid
+          AND a.workspace_item_id = ${params.workspaceItemId}::uuid
+          AND a.user_id = ${params.userId}
+          AND a.request_id = ${params.requestId}::uuid
+          AND a.kind = 'chat'
+          AND a.status = 'complete'
+          AND a.chat_message_id = ${params.reservationId}::uuid
       )
       RETURNING EXTRACT(EPOCH FROM created_at) AS created_at_epoch
     `,
   ]);
 
-  const completedUser = txnResults[0]?.[0] as ChatMessageRow | undefined;
-  const insertedAnswer = txnResults[1]?.[0] as ChatMessageRow | undefined;
+  const completedAllowance = txnResults[0]?.[0] as { id?: string } | undefined;
+  const completedUser = txnResults[1]?.[0] as ChatMessageRow | undefined;
+  const insertedAnswer = txnResults[2]?.[0] as ChatMessageRow | undefined;
 
   return {
     questionCreatedAt: toIsoCreatedAt(completedUser?.created_at_epoch),
     answerCreatedAt: toIsoCreatedAt(insertedAnswer?.created_at_epoch),
+    allowanceCompleted: Boolean(completedAllowance),
     reservationCompleted: Boolean(completedUser),
     assistantPersisted: Boolean(insertedAnswer),
-  };
-}
-
-/** Response for an answer that was generated but not durably saved. */
-function unsavedAnswerResult(
-  question: string,
-  answer: string,
-): AskQuestionResult {
-  return {
-    success: true,
-    question: {
-      role: "user",
-      content: question,
-      createdAt: "",
-    },
-    answer: {
-      role: "assistant",
-      content: answer,
-      createdAt: "",
-    },
-    persisted: false,
   };
 }
 
@@ -743,9 +772,10 @@ export async function askTranscriptQuestionAction({
     return { success: false, message: "Invalid request identifier" };
   }
 
-  // Set once this attempt owns a reservation, so every failure path can clean
-  // up exactly that row without touching completed history.
-  let releaseReservation: (() => Promise<void>) | null = null;
+  // Set once this attempt owns a pending turn, so every failure path can
+  // clean up exactly that turn and any allowance reservation without touching
+  // completed history or another request's reservation.
+  let releaseAttempt: (() => Promise<void>) | null = null;
 
   try {
     const sql = await getDbConnection();
@@ -824,7 +854,22 @@ export async function askTranscriptQuestionAction({
     }
 
     const reservation = acquisition;
-    releaseReservation = async () => {
+    let allowanceReservationId: string | null = null;
+    const releaseOwnedAttempt = async () => {
+      if (allowanceReservationId) {
+        const reservationId = allowanceReservationId;
+        allowanceReservationId = null;
+        try {
+          await releaseChatAllowance({
+            userId: user.id,
+            reservationId,
+          });
+        } catch (cleanupError) {
+          // Cleanup is best-effort; the stale policy recovers a stranded row.
+          console.error("Failed to release chat allowance:", cleanupError);
+        }
+      }
+
       try {
         await deleteExactReservation(sql, {
           reservationId: reservation.reservationId,
@@ -837,6 +882,7 @@ export async function askTranscriptQuestionAction({
         console.error("Failed to release chat reservation:", cleanupError);
       }
     };
+    releaseAttempt = releaseOwnedAttempt;
 
     // Completed turns only: this attempt's pending reservation is filtered out
     // so it is neither shown nor sent to the model as history.
@@ -863,26 +909,182 @@ export async function askTranscriptQuestionAction({
       previousUserQuestions,
     );
 
-    const completion = await openai.chat.completions.create(
-      {
-        model: CHAT_MODEL,
-        max_tokens: CHAT_MAX_TOKENS,
-        reasoning_effort: "low",
-        messages: buildChatMessages(
-          context,
-          history,
-          trimmedQuestion,
-          metadata,
-        ),
-      },
-      { timeout: CHAT_CALL_TIMEOUT_MS, maxRetries: 1 },
-    );
+    const completedTurns: CompletedTurn[] = [];
+    const outcome = await runChatAllowanceAnswer({
+      reserveAllowance: async (): Promise<ChatAllowanceReserveOutcome> => {
+        const allowance = await reserveChatAllowance({
+          userId: user.id,
+          workspaceItemId,
+          requestId: reservation.requestId,
+          kind: "chat",
+          chatMessageId: reservation.reservationId,
+        });
 
-    const answer = readChatCompletion(completion);
-    if (!answer) {
-      if (releaseReservation) {
-        await releaseReservation();
+        if (allowance.status === "reserved") {
+          allowanceReservationId = allowance.reservation.id;
+          return { status: "reserved" };
+        }
+        if (allowance.status === "replay") {
+          // A replay is never allowed to generate a second free answer. A
+          // pending row is still in flight; a completed row has no new chat
+          // pair to return here, so the caller must not treat it as a success.
+          return {
+            status:
+              allowance.reservation.status === "pending"
+                ? "in-progress"
+                : "incomplete-turn",
+          };
+        }
+        if (allowance.status === "request_conflict") {
+          return { status: "request-conflict" };
+        }
+        if (allowance.status === "invalid_reference") {
+          return { status: "incomplete-turn" };
+        }
+        return {
+          status:
+            allowance.reason === "limit_reached"
+              ? "limit-reached"
+              : "unavailable",
+        };
+      },
+      generateAnswer: async () => {
+        const completion = await openai.chat.completions.create(
+          {
+            model: CHAT_MODEL,
+            max_tokens: CHAT_MAX_TOKENS,
+            reasoning_effort: "low",
+            messages: buildChatMessages(
+              context,
+              history,
+              trimmedQuestion,
+              metadata,
+            ),
+          },
+          { timeout: CHAT_CALL_TIMEOUT_MS, maxRetries: 1 },
+        );
+
+        const answer = readChatCompletion(completion);
+        return answer || null;
+      },
+      completeAnswer: async (answer) => {
+        if (!allowanceReservationId) {
+          return { counted: false };
+        }
+
+        const completed = await completeChatTurn(sql, {
+          allowanceReservationId,
+          reservationId: reservation.reservationId,
+          workspaceItemId,
+          userId: user.id,
+          requestId: reservation.requestId,
+          answer,
+        });
+        const completionOutcome = classifyChatCompletion({
+          persistenceFailed: false,
+          reservationCompleted: completed.reservationCompleted,
+          assistantPersisted: completed.assistantPersisted,
+          allowanceCompleted: completed.allowanceCompleted,
+        });
+        if (completionOutcome !== "complete") {
+          return { counted: false };
+        }
+
+        completedTurns.push(completed);
+        return { counted: true };
+      },
+      releaseAttempt: releaseOwnedAttempt,
+    });
+
+    if (outcome.status === "answered") {
+      const completedTurn = completedTurns[0];
+      if (!completedTurn) {
+        console.error("Completed chat answer was missing its turn timestamps.");
+        return {
+          success: false,
+          message: "Failed to save the answer. Please try again.",
+        };
       }
+
+      return {
+        success: true,
+        question: {
+          role: "user",
+          content: trimmedQuestion,
+          createdAt: completedTurn.questionCreatedAt,
+        },
+        answer: {
+          role: "assistant",
+          content: outcome.answer,
+          createdAt: completedTurn.answerCreatedAt,
+        },
+        persisted: true,
+      };
+    }
+
+    if (outcome.status === "limit-reached") {
+      return {
+        success: false,
+        message: "You have reached the AI answer limit for this video.",
+        reason: "limit-reached",
+      };
+    }
+
+    if (outcome.status === "in-progress") {
+      return {
+        success: false,
+        message: "Please wait for the previous answer before asking again.",
+        reason: "in-progress",
+      };
+    }
+
+    if (outcome.status === "request-conflict") {
+      return {
+        success: false,
+        message:
+          "This request was already used for a different question. Please send a new request.",
+        reason: "request-conflict",
+      };
+    }
+
+    if (outcome.status === "incomplete-turn") {
+      return {
+        success: false,
+        message:
+          "A previous answer for this request could not be loaded. Please try again.",
+        reason: "incomplete-turn",
+      };
+    }
+
+    if (outcome.status === "unavailable") {
+      return { success: false, message: "Workspace item not found" };
+    }
+
+    if (outcome.status === "completion-failed") {
+      if (outcome.error) {
+        console.error(
+          "Failed to persist chat messages and allowance:",
+          outcome.error,
+        );
+      } else {
+        console.error("Chat turn completion was not recorded.");
+      }
+      return {
+        success: false,
+        message: "The answer could not be saved. Please try again.",
+      };
+    }
+
+    if (outcome.error instanceof IncompleteChatCompletionError) {
+      // A truncated or filtered completion must never be saved as an answer.
+      console.error("Incomplete chat completion:", outcome.error.message);
+      return {
+        success: false,
+        message: "The answer could not be completed. Please try again.",
+      };
+    }
+
+    if (outcome.error === null) {
       return {
         success: false,
         message:
@@ -890,63 +1092,17 @@ export async function askTranscriptQuestionAction({
       };
     }
 
-    // Atomic completion: the transaction only promotes this exact reservation
-    // and inserts its answer when the fencing token still matches. The driver
-    // submits both statements as one non-interactive Postgres transaction.
-    let completed: CompletedTurn | null = null;
-    try {
-      completed = await completeChatTurn(sql, {
-        reservationId: reservation.reservationId,
-        workspaceItemId,
-        userId: user.id,
-        requestId: reservation.requestId,
-        answer,
-      });
-    } catch (persistenceError) {
-      // The answer was generated successfully, so return it to the user even
-      // though it was not saved. Details are logged server-side only.
-      console.error("Failed to persist chat messages:", persistenceError);
-      if (releaseReservation) {
-        await releaseReservation();
-      }
-      return unsavedAnswerResult(trimmedQuestion, answer);
-    }
-
-    if (!completed) {
-      // Defensive: the catch above always returns, so this is unreachable.
-      return unsavedAnswerResult(trimmedQuestion, answer);
-    }
-
-    const completionOutcome = classifyChatCompletion({
-      persistenceFailed: false,
-      reservationCompleted: completed.reservationCompleted,
-      assistantPersisted: completed.assistantPersisted,
-    });
-
-    if (completionOutcome !== "complete") {
-      // The reservation was reclaimed before this attempt finished, so nothing
-      // was written. Return the generated answer without claiming it was saved
-      // and without appending a second assistant row.
-      return unsavedAnswerResult(trimmedQuestion, answer);
-    }
-
+    // Provider and database failures are logged server-side and surfaced as a
+    // generic, retry-friendly message. No partial turn is ever persisted on
+    // this path because completion only runs after a successful model call.
+    console.error("Failed to answer transcript question:", outcome.error);
     return {
-      success: true,
-      question: {
-        role: "user",
-        content: trimmedQuestion,
-        createdAt: completed.questionCreatedAt,
-      },
-      answer: {
-        role: "assistant",
-        content: answer,
-        createdAt: completed.answerCreatedAt,
-      },
-      persisted: true,
+      success: false,
+      message: "Failed to generate an answer. Please try again.",
     };
   } catch (error) {
-    if (releaseReservation) {
-      await releaseReservation();
+    if (releaseAttempt) {
+      await releaseAttempt();
     }
 
     if (error instanceof IncompleteChatCompletionError) {
@@ -970,7 +1126,13 @@ export async function askTranscriptQuestionAction({
 }
 
 type SuggestedAnswerResult =
-  { success: true; answer: string } | { success: false; message: string };
+  | { success: true; answer: string }
+  | {
+      success: false;
+      message: string;
+      /** Stable code the client uses to show the allowance-limit copy. */
+      reason?: "limit-reached";
+    };
 
 /**
  * Generates a grounded answer for one of the UI's suggested questions
@@ -983,15 +1145,18 @@ type SuggestedAnswerResult =
  * Security and grounding posture is identical: Clerk authentication, the
  * shared UUID convention, an owner-scoped transcript read, the shared chat
  * transcript ceiling, the same anti-injection system prompt, and the same
- * model parameters. Nothing is ever written to the database and no
- * transcript content is accepted from the client.
+ * model parameters. Suggested answers share the per-video chat allowance
+ * ledger but are never written to chat history, and no transcript content is
+ * accepted from the client.
  */
 export async function getSuggestedAnswerAction({
   workspaceItemId,
   question,
+  requestId,
 }: {
   workspaceItemId: string;
   question: string;
+  requestId?: string;
 }): Promise<SuggestedAnswerResult> {
   const user = await currentUser();
   if (!user) {
@@ -1016,6 +1181,39 @@ export async function getSuggestedAnswerAction({
       message: `Question is too long (over ${MAX_CHAT_QUESTION_CHARS.toLocaleString()} characters).`,
     };
   }
+
+  let effectiveRequestId: string;
+  if (requestId === undefined) {
+    effectiveRequestId = randomUUID();
+  } else if (typeof requestId === "string" && isValidChatRequestId(requestId)) {
+    effectiveRequestId = requestId;
+  } else {
+    return { success: false, message: "Invalid request identifier" };
+  }
+
+  // Set once this attempt owns a pending suggested-answer allowance, so every
+  // failure path releases exactly that reservation without touching completed
+  // rows or another request's reservation.
+  let allowanceReservationId: string | null = null;
+  const releaseAttempt = async () => {
+    if (!allowanceReservationId) {
+      return;
+    }
+    const reservationId = allowanceReservationId;
+    allowanceReservationId = null;
+    try {
+      await releaseChatAllowance({
+        userId: user.id,
+        reservationId,
+      });
+    } catch (cleanupError) {
+      // Cleanup is best-effort; the stale policy recovers a stranded row.
+      console.error(
+        "Failed to release suggested chat allowance:",
+        cleanupError,
+      );
+    }
+  };
 
   try {
     const sql = await getDbConnection();
@@ -1063,18 +1261,118 @@ export async function getSuggestedAnswerAction({
       trimmedQuestion,
     );
 
-    const completion = await openai.chat.completions.create(
-      {
-        model: CHAT_MODEL,
-        max_tokens: CHAT_MAX_TOKENS,
-        reasoning_effort: "low",
-        messages: buildChatMessages(context, [], trimmedQuestion, metadata),
-      },
-      { timeout: CHAT_CALL_TIMEOUT_MS, maxRetries: 1 },
-    );
+    const outcome = await runChatAllowanceAnswer<string>({
+      reserveAllowance: async (): Promise<ChatAllowanceReserveOutcome> => {
+        const allowance = await reserveChatAllowance({
+          userId: user.id,
+          workspaceItemId,
+          requestId: effectiveRequestId,
+          kind: "suggested",
+        });
 
-    const answer = readChatCompletion(completion);
-    if (!answer) {
+        const decision = classifySuggestedAllowanceReservation(allowance);
+        if (decision.status === "reserved") {
+          allowanceReservationId = decision.reservationId;
+          return { status: "reserved" };
+        }
+        return { status: decision.status };
+      },
+      generateAnswer: async () => {
+        const completion = await openai.chat.completions.create(
+          {
+            model: CHAT_MODEL,
+            max_tokens: CHAT_MAX_TOKENS,
+            reasoning_effort: "low",
+            messages: buildChatMessages(context, [], trimmedQuestion, metadata),
+          },
+          { timeout: CHAT_CALL_TIMEOUT_MS, maxRetries: 1 },
+        );
+
+        const answer = readChatCompletion(completion);
+        return answer || null;
+      },
+      completeAnswer: async () => {
+        if (!allowanceReservationId) {
+          return { counted: false };
+        }
+
+        const completed = await completeSuggestedChatAllowance({
+          userId: user.id,
+          workspaceItemId,
+          reservationId: allowanceReservationId,
+          requestId: effectiveRequestId,
+        });
+        return { counted: completed.updated };
+      },
+      releaseAttempt,
+    });
+
+    if (outcome.status === "answered") {
+      // Only the allowance ledger is written; suggested answers never enter
+      // chat history.
+      return { success: true, answer: outcome.answer };
+    }
+
+    if (outcome.status === "limit-reached") {
+      return {
+        success: false,
+        message: "You have reached the AI answer limit for this video.",
+        reason: "limit-reached",
+      };
+    }
+
+    if (outcome.status === "in-progress") {
+      return {
+        success: false,
+        message: "Please wait for the previous answer before asking again.",
+      };
+    }
+
+    if (
+      outcome.status === "request-conflict" ||
+      outcome.status === "incomplete-turn"
+    ) {
+      return {
+        success: false,
+        message:
+          "This request was already answered or cannot be reused. Please start a new request.",
+      };
+    }
+
+    if (outcome.status === "unavailable") {
+      return {
+        success: false,
+        message: "Suggested answer is unavailable. Please try again.",
+      };
+    }
+
+    if (outcome.status === "completion-failed") {
+      if (outcome.error) {
+        console.error(
+          "Failed to record suggested answer allowance:",
+          outcome.error,
+        );
+      } else {
+        console.error(
+          "Suggested answer allowance completion was not recorded.",
+        );
+      }
+      return {
+        success: false,
+        message: "The answer could not be saved. Please try again.",
+      };
+    }
+
+    if (outcome.error instanceof IncompleteChatCompletionError) {
+      // A truncated or filtered completion is never returned as an answer.
+      console.error("Incomplete chat completion:", outcome.error.message);
+      return {
+        success: false,
+        message: "The answer could not be completed. Please try again.",
+      };
+    }
+
+    if (outcome.error === null) {
       return {
         success: false,
         message:
@@ -1082,9 +1380,16 @@ export async function getSuggestedAnswerAction({
       };
     }
 
-    // Read-only action: no chat_messages insert, no other database record.
-    return { success: true, answer };
+    // Provider and database failures are logged server-side and surfaced as
+    // a generic, retry-friendly message without internal details.
+    console.error("Failed to generate suggested answer:", outcome.error);
+    return {
+      success: false,
+      message: "Failed to generate an answer. Please try again.",
+    };
   } catch (error) {
+    await releaseAttempt();
+
     if (error instanceof IncompleteChatCompletionError) {
       // A truncated or filtered completion is never returned as an answer.
       console.error("Incomplete chat completion:", error.message);

@@ -155,12 +155,15 @@ export type ClassifyChatCompletionInput = {
   reservationCompleted: boolean;
   /** True when the guarded assistant insert persisted a row. */
   assistantPersisted: boolean;
+  /** True when the same transaction also completed the allowance row. */
+  allowanceCompleted: boolean;
 };
 
 /**
  * Classifies the result of the completion transaction. Persistence failures
  * take precedence over an expired reservation because no final row state can
- * be trusted after the transaction fails.
+ * be trusted after the transaction fails. An answer is complete only when the
+ * message pair and its allowance completion all succeeded.
  */
 export function classifyChatCompletion(
   input: ClassifyChatCompletionInput,
@@ -173,7 +176,7 @@ export function classifyChatCompletion(
     return "expired";
   }
 
-  if (!input.assistantPersisted) {
+  if (!input.assistantPersisted || !input.allowanceCompleted) {
     return "persistence-failed";
   }
 
@@ -225,4 +228,68 @@ export function resolveChatRequestId(
     question,
     requestId: input.newRequestId,
   };
+}
+
+/** Exact client-facing copy when the shared per-video chat allowance is full. */
+export const CHAT_LIMIT_REACHED_MESSAGE = "Free question limit has reached";
+
+/**
+ * Maps a failed chat/suggested-answer result to display copy. Only the stable
+ * limit reason is rewritten; every other failure keeps its server message.
+ */
+export function resolveChatFailureMessage(result: {
+  readonly message: string;
+  readonly reason?: string;
+}): string {
+  return result.reason === "limit-reached"
+    ? CHAT_LIMIT_REACHED_MESSAGE
+    : result.message;
+}
+
+export type PendingSuggestedRequestMap = Readonly<
+  Record<string, ChatRequestIdState>
+>;
+
+/**
+ * Resolves the request ID for one suggested-answer card. Pending requests are
+ * tracked per normalized suggestion text, so retrying the same suggestion
+ * reuses its ID while a different suggestion always gets the new one.
+ */
+export function resolveSuggestedRequestId(input: {
+  pendingByQuestion: PendingSuggestedRequestMap;
+  workspaceItemId: string;
+  question: string;
+  newRequestId: string;
+}): ChatRequestIdState {
+  const question = normalizeChatQuestion(input.question);
+  return resolveChatRequestId({
+    previous: input.pendingByQuestion[question] ?? null,
+    workspaceItemId: input.workspaceItemId,
+    question,
+    newRequestId: input.newRequestId,
+  });
+}
+
+/**
+ * Synchronous per-question in-flight guard used before React state has
+ * rendered. Returns false when the same suggestion is already running.
+ */
+export function tryBeginSuggestedRequest(
+  inFlightQuestions: Set<string>,
+  question: string,
+): boolean {
+  const key = normalizeChatQuestion(question);
+  if (inFlightQuestions.has(key)) {
+    return false;
+  }
+  inFlightQuestions.add(key);
+  return true;
+}
+
+/** Clears a running suggestion once its request settles. */
+export function finishSuggestedRequest(
+  inFlightQuestions: Set<string>,
+  question: string,
+): void {
+  inFlightQuestions.delete(normalizeChatQuestion(question));
 }

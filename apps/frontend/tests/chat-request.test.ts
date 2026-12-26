@@ -4,11 +4,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  CHAT_LIMIT_REACHED_MESSAGE,
   classifyChatCompletion,
   classifyChatRequest,
+  finishSuggestedRequest,
   isValidChatRequestId,
   normalizeChatQuestion,
+  resolveChatFailureMessage,
   resolveChatRequestId,
+  resolveSuggestedRequestId,
+  tryBeginSuggestedRequest,
   type ChatRequestRow,
 } from "../lib/chat-request";
 
@@ -379,23 +384,24 @@ describe("request classification", () => {
 });
 
 describe("completion classification", () => {
-  it("reports complete when reservation and assistant both persisted", () => {
-    assert.equal(
-      classifyChatCompletion({
-        persistenceFailed: false,
-        reservationCompleted: true,
-        assistantPersisted: true,
-      }),
-      "complete",
-    );
+  const complete = {
+    persistenceFailed: false,
+    reservationCompleted: true,
+    assistantPersisted: true,
+    allowanceCompleted: true,
+  };
+
+  it("reports complete when reservation, assistant and allowance all persisted", () => {
+    assert.equal(classifyChatCompletion(complete), "complete");
   });
 
   it("reports expired when the reservation could not be completed", () => {
     assert.equal(
       classifyChatCompletion({
-        persistenceFailed: false,
+        ...complete,
         reservationCompleted: false,
         assistantPersisted: false,
+        allowanceCompleted: false,
       }),
       "expired",
     );
@@ -404,9 +410,11 @@ describe("completion classification", () => {
   it("gives persistence failure precedence over expiration", () => {
     assert.equal(
       classifyChatCompletion({
+        ...complete,
         persistenceFailed: true,
         reservationCompleted: false,
         assistantPersisted: false,
+        allowanceCompleted: false,
       }),
       "persistence-failed",
     );
@@ -415,9 +423,18 @@ describe("completion classification", () => {
   it("reports persistence failure when the assistant did not persist", () => {
     assert.equal(
       classifyChatCompletion({
-        persistenceFailed: false,
-        reservationCompleted: true,
+        ...complete,
         assistantPersisted: false,
+      }),
+      "persistence-failed",
+    );
+  });
+
+  it("reports persistence failure when only the allowance failed to complete", () => {
+    assert.equal(
+      classifyChatCompletion({
+        ...complete,
+        allowanceCompleted: false,
       }),
       "persistence-failed",
     );
@@ -426,9 +443,8 @@ describe("completion classification", () => {
   it("treats an expired reservation as expired when persistence succeeded", () => {
     assert.equal(
       classifyChatCompletion({
-        persistenceFailed: false,
+        ...complete,
         reservationCompleted: false,
-        assistantPersisted: true,
       }),
       "expired",
     );
@@ -525,5 +541,108 @@ describe("request id lifecycle", () => {
       question: QUESTION,
       requestId: REQUEST_B,
     });
+  });
+});
+
+describe("allowance limit failure mapping", () => {
+  it("maps the limit-reached reason to the exact required message", () => {
+    assert.equal(CHAT_LIMIT_REACHED_MESSAGE, "Free question limit has reached");
+    assert.equal(
+      resolveChatFailureMessage({
+        message: "You have reached the AI answer limit for this video.",
+        reason: "limit-reached",
+      }),
+      "Free question limit has reached",
+    );
+  });
+
+  it("preserves every other server failure message unchanged", () => {
+    assert.equal(
+      resolveChatFailureMessage({
+        message: "Please wait for the previous answer before asking again.",
+        reason: "in-progress",
+      }),
+      "Please wait for the previous answer before asking again.",
+    );
+    assert.equal(
+      resolveChatFailureMessage({
+        message: "Failed to generate an answer. Please try again.",
+      }),
+      "Failed to generate an answer. Please try again.",
+    );
+  });
+});
+
+describe("suggested-answer request ids and duplicate prevention", () => {
+  const SECOND_QUESTION = "What are the key takeaways?";
+
+  it("uses a new id for a different suggestion", () => {
+    const pending = {
+      [QUESTION]: {
+        workspaceItemId: "workspace-1",
+        question: QUESTION,
+        requestId: REQUEST_A,
+      },
+    };
+
+    const state = resolveSuggestedRequestId({
+      pendingByQuestion: pending,
+      workspaceItemId: "workspace-1",
+      question: SECOND_QUESTION,
+      newRequestId: REQUEST_B,
+    });
+
+    assert.equal(state.requestId, REQUEST_B);
+    assert.equal(state.question, SECOND_QUESTION);
+  });
+
+  it("reuses the pending id when retrying the same suggestion", () => {
+    const pending = {
+      [QUESTION]: {
+        workspaceItemId: "workspace-1",
+        question: QUESTION,
+        requestId: REQUEST_A,
+      },
+    };
+
+    const state = resolveSuggestedRequestId({
+      pendingByQuestion: pending,
+      workspaceItemId: "workspace-1",
+      question: `  ${QUESTION}  `,
+      newRequestId: REQUEST_B,
+    });
+
+    assert.equal(state.requestId, REQUEST_A);
+    assert.equal(state.question, QUESTION);
+  });
+
+  it("uses a new id for a genuinely new suggestion submission", () => {
+    const state = resolveSuggestedRequestId({
+      pendingByQuestion: {},
+      workspaceItemId: "workspace-1",
+      question: QUESTION,
+      newRequestId: REQUEST_B,
+    });
+
+    assert.equal(state.requestId, REQUEST_B);
+  });
+
+  it("blocks rapid duplicate submissions until the request settles", () => {
+    const inFlight = new Set<string>();
+
+    assert.equal(tryBeginSuggestedRequest(inFlight, QUESTION), true);
+    assert.equal(tryBeginSuggestedRequest(inFlight, ` ${QUESTION} `), false);
+
+    finishSuggestedRequest(inFlight, QUESTION);
+
+    assert.equal(tryBeginSuggestedRequest(inFlight, QUESTION), true);
+  });
+
+  it("tracks in-flight suggestions independently", () => {
+    const inFlight = new Set<string>();
+
+    assert.equal(tryBeginSuggestedRequest(inFlight, QUESTION), true);
+    assert.equal(tryBeginSuggestedRequest(inFlight, SECOND_QUESTION), true);
+    assert.equal(tryBeginSuggestedRequest(inFlight, QUESTION), false);
   });
 });

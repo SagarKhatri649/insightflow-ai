@@ -6,6 +6,11 @@ import "server-only";
 import getDbConnection from "@/lib/db";
 import { getEffectivePlanForUser } from "@/lib/entitlements";
 import {
+  completeSuggestedAllowanceQuery,
+  resolveReservedChatAllowanceSummary,
+  type ChatAllowanceSummary,
+} from "@/lib/chat-allowance-pure";
+import {
   DEFAULT_CHAT_ALLOWANCE_PENDING_TTL_SECONDS,
   decideChatAllowanceAction,
   isChatAllowanceKind,
@@ -14,6 +19,14 @@ import {
   type ChatAllowanceKind,
   type ChatAllowanceStatus,
 } from "@/lib/usage-policy";
+
+export {
+  completeChatTurnAllowanceQuery,
+  completeSuggestedAllowanceQuery,
+  type ChatAllowanceQuery,
+  type CompleteChatTurnAllowanceParams,
+  type CompleteSuggestedAllowanceParams,
+} from "@/lib/chat-allowance-pure";
 
 type DbClient = Awaited<ReturnType<typeof getDbConnection>>;
 
@@ -35,14 +48,6 @@ export type ChatAllowanceReservation = {
   readonly kind: ChatAllowanceKind;
   readonly chatMessageId: string | null;
   readonly status: ChatAllowanceStatus;
-};
-
-export type ChatAllowanceSummary = {
-  readonly limit: number;
-  readonly pendingCount: number;
-  readonly completedCount: number;
-  /** Slots not held by a pending or completed reservation. */
-  readonly remainingSlots: number;
 };
 
 export type ReserveChatAllowanceParams = {
@@ -313,7 +318,7 @@ export async function reserveChatAllowance(
   };
 
   try {
-    const [lockRows, existingRows, messageRows, insertRows] =
+    const [lockRows, existingRows, messageRows, insertRows, summaryRows] =
       await sql.transaction((txn) => [
         txn`
           SELECT id
@@ -407,6 +412,17 @@ export async function reserveChatAllowance(
             chat_message_id,
             status
         `,
+        txn`
+          SELECT
+            COUNT(r.id) FILTER (WHERE r.status = 'pending')::int AS pending_count,
+            COUNT(r.id) FILTER (WHERE r.status = 'complete')::int AS completed_count
+          FROM public.workspace_items w
+          LEFT JOIN public.chat_allowance_reservations r
+            ON r.workspace_item_id = w.id
+            AND r.user_id = w.user_id
+          WHERE w.id = ${params.workspaceItemId}::uuid
+            AND w.user_id = ${params.userId}
+        `,
       ]);
 
     const lockedItem = (lockRows as Array<{ id: string }>)[0];
@@ -486,14 +502,20 @@ export async function reserveChatAllowance(
 
     const inserted = (insertRows as ChatAllowanceDbRow[])[0];
     if (inserted) {
+      // The summary was read inside the same committed transaction as the
+      // insert. Building it must never throw here: a post-commit failure would
+      // hide the reservation ID and strand a pending row that still holds a
+      // slot until stale cleanup.
+      const summaryRow = (
+        summaryRows as Array<{
+          pending_count: number | string;
+          completed_count: number | string;
+        }>
+      )[0];
       return {
         status: "reserved",
         reservation: rowToChatReservation(inserted),
-        summary: await requireOwnedSummary(
-          sql,
-          params.userId,
-          params.workspaceItemId,
-        ),
+        summary: resolveReservedChatAllowanceSummary(limit, summaryRow),
       };
     }
 
@@ -586,6 +608,33 @@ export async function completeChatAllowance(params: {
       chat_message_id,
       status
   `) as ChatAllowanceDbRow[];
+
+  const row = rows[0];
+  if (!row) {
+    return { updated: false };
+  }
+  return { updated: true, reservation: rowToChatReservation(row) };
+}
+
+/**
+ * Marks the exact pending suggested-answer reservation complete. Only one call
+ * can transition a row from pending, so duplicate completion/release never
+ * double-counts. The update is fenced by owner, video, request and kind.
+ */
+export async function completeSuggestedChatAllowance(params: {
+  userId: string;
+  workspaceItemId: string;
+  reservationId: string;
+  requestId: string;
+}): Promise<ChatAllowanceMutationResult> {
+  assertUserId(params.userId);
+  const sql = await getDbConnection();
+  const rows = (await completeSuggestedAllowanceQuery(sql, {
+    userId: params.userId,
+    workspaceItemId: params.workspaceItemId,
+    reservationId: params.reservationId,
+    requestId: params.requestId,
+  })) as ChatAllowanceDbRow[];
 
   const row = rows[0];
   if (!row) {

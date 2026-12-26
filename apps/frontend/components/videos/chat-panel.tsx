@@ -17,7 +17,12 @@ import {
   getSuggestedAnswerAction,
 } from "@/actions/chat-actions";
 import {
+  finishSuggestedRequest,
+  normalizeChatQuestion,
+  resolveChatFailureMessage,
   resolveChatRequestId,
+  resolveSuggestedRequestId,
+  tryBeginSuggestedRequest,
   type ChatRequestIdState,
 } from "@/lib/chat-request";
 
@@ -90,6 +95,7 @@ export default function ChatPanel({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitLimitReached, setSubmitLimitReached] = useState(false);
   const [unsavedNotice, setUnsavedNotice] = useState<string | null>(null);
   const [suggestedAnswers, setSuggestedAnswers] = useState<
     Record<string, SuggestedAnswerState>
@@ -102,6 +108,13 @@ export default function ChatPanel({
   // Last logical submission that has not succeeded yet, so retrying the same
   // question in the same workspace reuses its request ID. Cleared on success.
   const pendingRequestRef = useRef<ChatRequestIdState | null>(null);
+  // Per-suggestion pending request IDs so each card retries its own logical
+  // request without sharing IDs across different questions.
+  const pendingSuggestedRequestsRef = useRef<
+    Record<string, ChatRequestIdState>
+  >({});
+  // Synchronous in-flight guard per suggestion, ahead of React state updates.
+  const suggestedInFlightRef = useRef<Set<string>>(new Set());
 
   // Load persisted history once on mount. Skipped entirely when the video has
   // no transcript yet — chat is unavailable in that state.
@@ -169,6 +182,7 @@ export default function ChatPanel({
 
     setIsSubmitting(true);
     setSubmitError(null);
+    setSubmitLimitReached(false);
     setUnsavedNotice(null);
 
     try {
@@ -212,18 +226,22 @@ export default function ChatPanel({
         if (result.reason === "request-conflict") {
           pendingRequestRef.current = null;
         }
+        const limitReached = result.reason === "limit-reached";
+        const message = resolveChatFailureMessage(result);
         // Keep the question text in the composer so the user can retry.
-        setSubmitError(result.message);
+        setSubmitError(message);
+        setSubmitLimitReached(limitReached);
         // If the question came from a suggestion (composer empty), place it
         // in the composer so the retry affordance stays accurate.
         setQuestion((current) => (current.trim() ? current : trimmed));
-        toast.error(result.message);
+        toast.error(message);
       }
     } catch (caught) {
       // Server actions can still throw on network/serialization errors.
       console.error("Failed to submit chat question:", caught);
       const message = "Failed to send your question. Please try again.";
       setSubmitError(message);
+      setSubmitLimitReached(false);
       toast.error(message);
     } finally {
       setIsSubmitting(false);
@@ -239,7 +257,13 @@ export default function ChatPanel({
    * composer's custom-chat flow is unaffected.
    */
   const generateSuggestedAnswer = async (question: string) => {
-    if (suggestedAnswers[question]?.status === "loading") return;
+    const questionKey = normalizeChatQuestion(question);
+    if (
+      suggestedAnswers[question]?.status === "loading" ||
+      !tryBeginSuggestedRequest(suggestedInFlightRef.current, question)
+    ) {
+      return;
+    }
 
     setSuggestedAnswers((previous) => ({
       ...previous,
@@ -247,21 +271,37 @@ export default function ChatPanel({
     }));
 
     try {
+      const request = resolveSuggestedRequestId({
+        pendingByQuestion: pendingSuggestedRequestsRef.current,
+        workspaceItemId,
+        question,
+        newRequestId: crypto.randomUUID(),
+      });
+      pendingSuggestedRequestsRef.current[questionKey] = request;
+
       const result = await getSuggestedAnswerAction({
         workspaceItemId,
         question,
+        requestId: request.requestId,
       });
 
       if (result.success) {
+        // A successful logical request is finished, so any later intentional
+        // regeneration receives a fresh request ID.
+        delete pendingSuggestedRequestsRef.current[questionKey];
         // Only successful answers are cached; failures stay retryable.
         setSuggestedAnswers((previous) => ({
           ...previous,
           [question]: { status: "ready", answer: result.answer },
         }));
       } else {
+        // Retain the pending request ID so retrying this suggestion reuses it.
         setSuggestedAnswers((previous) => ({
           ...previous,
-          [question]: { status: "error", message: result.message },
+          [question]: {
+            status: "error",
+            message: resolveChatFailureMessage(result),
+          },
         }));
       }
     } catch (caught) {
@@ -273,6 +313,8 @@ export default function ChatPanel({
           message: "Failed to generate an answer. Please try again.",
         },
       }));
+    } finally {
+      finishSuggestedRequest(suggestedInFlightRef.current, question);
     }
   };
 
@@ -539,7 +581,9 @@ export default function ChatPanel({
                 className="mt-0.5 size-4 shrink-0"
               />
               <span>
-                {submitError} Your question was kept below so you can try again.
+                {submitError}
+                {!submitLimitReached &&
+                  " Your question was kept below so you can try again."}
               </span>
             </p>
           )}
