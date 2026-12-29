@@ -37,6 +37,8 @@ const compile = spawnSync(
     "tests/usage-period.test.ts",
     "tests/usage-policy.test.ts",
     "tests/usage-display.test.ts",
+    "tests/auth-redirect.test.ts",
+    "lib/auth-redirect.ts",
     "lib/transcript.ts",
     "lib/chat-completion.ts",
     "lib/chat-context.ts",
@@ -88,6 +90,7 @@ const run = spawnSync(
     path.join(outDir, "tests", "usage-period.test.js"),
     path.join(outDir, "tests", "usage-policy.test.js"),
     path.join(outDir, "tests", "usage-display.test.js"),
+    path.join(outDir, "tests", "auth-redirect.test.js"),
   ],
   { cwd: projectRoot, stdio: "inherit" },
 );
