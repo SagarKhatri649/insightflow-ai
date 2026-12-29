@@ -65,6 +65,22 @@ describe("UTC calendar-month periods", () => {
     assert.equal(period.startMs, Date.UTC(2026, 0, 1));
   });
 
+  it("keeps year-boundary instants in the UTC month regardless of input offset", () => {
+    const beforeNewYearUtc = utcMonthPeriodFor(
+      Date.parse("2027-01-01T00:30:00+01:00"),
+    );
+    const afterNewYearUtc = utcMonthPeriodFor(
+      Date.parse("2027-01-01T00:30:00Z"),
+    );
+
+    assert.equal(beforeNewYearUtc.key, "2026-12");
+    assert.equal(beforeNewYearUtc.startDate, "2026-12-01");
+    assert.equal(beforeNewYearUtc.endDate, "2027-01-01");
+    assert.equal(afterNewYearUtc.key, "2027-01");
+    assert.equal(afterNewYearUtc.startDate, "2027-01-01");
+    assert.equal(afterNewYearUtc.endDate, "2027-02-01");
+  });
+
   it("rejects a non-finite clock value", () => {
     assert.throws(() => utcMonthPeriodFor(Number.NaN), RangeError);
     assert.throws(
