@@ -42,6 +42,7 @@ export default function AppShell({
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const pageTitle = getPageTitle(pathname);
+  const showUploadAction = pathname !== "/dashboard" && pathname !== "/upload";
 
   const closeMenu = () => {
     setIsMenuOpen(false);
@@ -236,16 +237,17 @@ export default function AppShell({
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
-            <Button
-              asChild
-              size="sm"
-              className="min-h-touch-target whitespace-nowrap"
-            >
-              <Link href="/upload" aria-label="Upload video">
-                <Upload aria-hidden="true" className="h-4 w-4" />
-                <span className="hidden sm:inline">Upload</span>
-              </Link>
-            </Button>
+            {showUploadAction && (
+              <Button
+                asChild
+                size="icon"
+                className="min-h-touch-target min-w-touch-target shrink-0"
+              >
+                <Link href="/upload" aria-label="Upload video">
+                  <Upload aria-hidden="true" className="h-4 w-4" />
+                </Link>
+              </Button>
+            )}
             <span aria-hidden="true" className="h-6 w-px shrink-0 bg-divider" />
             <UserButton
               appearance={{

@@ -38,6 +38,13 @@ const landingNavLinkClass = `${landingNavLinkBase} whitespace-nowrap`;
 
 const landingMobileNavLinkClass = `${landingNavLinkBase} block py-2`;
 
+const workspaceNavLinkBase =
+  "rounded-control text-label-lg font-medium transition-colors duration-state ease-state focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-landing-bg";
+
+const workspaceNavLinkClass = `${workspaceNavLinkBase} inline-flex items-center whitespace-nowrap border border-accent/30 bg-accent/10 px-gutter-sm py-gutter-xs text-accent hover:border-accent/60 hover:bg-accent/20`;
+
+const workspaceMobileNavLinkClass = `${workspaceNavLinkBase} flex min-h-touch-target w-full items-center border border-accent/30 bg-accent/10 px-gutter-sm text-accent hover:border-accent/60 hover:bg-accent/20`;
+
 const landingLinkToneClass = (isActive: boolean) =>
   isActive
     ? "text-landing-text hover:text-accent"
@@ -154,15 +161,9 @@ export default function Header() {
             <Link
               href="/posts"
               aria-current={isDashboard ? "page" : undefined}
-              className={
-                isLanding
-                  ? `${landingNavLinkClass} ${landingLinkToneClass(
-                      isDashboard,
-                    )}`
-                  : navLinkClass
-              }
+              className={workspaceNavLinkClass}
             >
-              Dashboard
+              Workspace
             </Link>
           </SignedIn>
         </div>
@@ -281,11 +282,9 @@ export default function Header() {
                     href="/posts"
                     onClick={closeMenu}
                     aria-current={isDashboard ? "page" : undefined}
-                    className={`${landingMobileNavLinkClass} ${landingLinkToneClass(
-                      isDashboard,
-                    )}`}
+                    className={workspaceMobileNavLinkClass}
                   >
-                    Dashboard
+                    Workspace
                   </Link>
                   <Button asChild className="min-h-touch-target w-full">
                     <Link href="/upload" onClick={closeMenu}>
@@ -300,9 +299,9 @@ export default function Header() {
                     href="/posts"
                     onClick={closeMenu}
                     aria-current={isDashboard ? "page" : undefined}
-                    className={mobileNavLinkClass}
+                    className={workspaceMobileNavLinkClass}
                   >
-                    Dashboard
+                    Workspace
                   </Link>
                   <Link
                     href="/upload"
