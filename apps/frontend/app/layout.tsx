@@ -3,6 +3,7 @@ import "./globals.css";
 import { DM_Sans, Inter } from "next/font/google";
 
 import { ClerkProvider } from "@clerk/nextjs";
+import PrivacyNotice from "@/components/common/privacy-notice";
 import { Toaster } from "@/components/ui/sonner";
 import { ORIGIN_URL } from "@/lib/constants";
 // import { Component } from "lucide-react";
@@ -44,6 +45,7 @@ export default function RootLayout({
       <html lang="en" className={`${inter.variable} ${dmSans.variable}`}>
         <body className="font-sans antialiased bg-background text-foreground scroll-smooth">
           {children}
+          <PrivacyNotice />
           <Toaster richColors position="top-center" />
         </body>
       </html>
