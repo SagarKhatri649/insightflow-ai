@@ -18,8 +18,7 @@ export default function PricingSection() {
             Simple, transparent pricing
           </h2>
           <p className="text-pretty text-body-lg text-landing-text-secondary">
-            Start free and turn your videos into transcripts, summaries, and
-            answers. Paid plans are coming soon.
+            Choose Free or Pro and switch at any time. No payment is collected.
           </p>
         </div>
 
@@ -45,12 +44,9 @@ export default function PricingSection() {
                   )}
                 </div>
 
-                <div className="mb-gutter-sm flex items-baseline gap-gutter-xs">
-                  <span className="font-heading text-display-lg font-semibold tabular-nums text-landing-text">
-                    {`$${plan.monthlyPriceUsd}`}
-                  </span>
-                  <span className="text-body-sm text-landing-text-secondary">
-                    /month
+                <div className="mb-gutter-sm">
+                  <span className="font-heading text-headline-md font-semibold text-landing-text">
+                    Free to switch
                   </span>
                 </div>
                 <p className="mb-gutter-lg text-body-sm text-landing-text-secondary">
@@ -59,7 +55,7 @@ export default function PricingSection() {
 
                 <div className="mb-gutter-xl border-t border-white/10 pt-gutter-lg">
                   <p className="mb-gutter-sm text-label-md font-medium text-landing-text">
-                    Planned limits
+                    Plan limits
                   </p>
                   <ul className="space-y-2 text-body-sm text-landing-text-secondary">
                     <li>
@@ -68,6 +64,10 @@ export default function PricingSection() {
                     </li>
                     <li>
                       Local video files up to {plan.limits.maxLocalVideoMinutes}{" "}
+                      minutes
+                    </li>
+                    <li>
+                      YouTube videos up to {plan.limits.maxYouTubeVideoMinutes}{" "}
                       minutes
                     </li>
                     <li>
@@ -92,23 +92,12 @@ export default function PricingSection() {
                 </div>
               </div>
 
-              {plan.available ? (
-                <Link
-                  href="/sign-up"
-                  className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-control bg-primary px-5 py-3 font-heading text-label-lg font-medium text-primary-foreground shadow-e2 transition-[background-color,box-shadow,transform] duration-200 hover:bg-accent-solid-hover hover:shadow-e3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0"
-                >
-                  Get started
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  aria-describedby="pricing-availability"
-                  className="inline-flex w-full cursor-not-allowed items-center justify-center whitespace-nowrap rounded-control border border-white/10 bg-landing-bg px-5 py-3 font-heading text-label-lg font-medium text-landing-text-muted"
-                >
-                  Coming soon
-                </button>
-              )}
+              <Link
+                href="/sign-up"
+                className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-control bg-primary px-5 py-3 font-heading text-label-lg font-medium text-primary-foreground shadow-e2 transition-[background-color,box-shadow,transform] duration-200 hover:bg-accent-solid-hover hover:shadow-e3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0"
+              >
+                Get started
+              </Link>
             </div>
           ))}
         </div>
@@ -117,9 +106,8 @@ export default function PricingSection() {
           id="pricing-availability"
           className="mx-auto mt-gutter-lg max-w-2xl text-center text-body-sm text-landing-text-secondary"
         >
-          Paid plans are not available yet. Billing and subscriptions are not
-          implemented. Usage limits shown above are planned and are not enforced
-          yet.
+          Both plans are free to switch at any time and no payment is collected.
+          Plan limits apply to monthly processing and per-video chat usage.
         </p>
       </div>
     </section>

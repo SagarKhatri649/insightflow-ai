@@ -664,19 +664,35 @@ describe("Supadata YouTube metadata parsing", () => {
 });
 
 describe("effective plan resolution", () => {
-  it("defaults every missing or unknown value to Free", () => {
-    assert.equal(selectEffectivePlan(null).id, "free");
-    assert.equal(selectEffectivePlan(undefined).id, "free");
-    assert.equal(selectEffectivePlan("unknown").id, "free");
-    assert.equal(selectEffectivePlan({ id: "pro" }).id, "free");
-    assert.equal(selectEffectivePlan("toString").id, "free");
-    assert.equal(selectEffectivePlan("free").id, "free");
+  it("resolves valid Free and Pro identifiers without consulting availability", () => {
+    assert.equal(selectEffectivePlan("free"), FREE_PLAN);
+    assert.equal(selectEffectivePlan("pro"), PRO_PLAN);
+    assert.equal(PRO_PLAN.available, true);
   });
 
-  it("does not grant unavailable Pro from any input", () => {
-    assert.equal(PRO_PLAN.available, false);
-    assert.equal(selectEffectivePlan("pro").id, "free");
-    assert.equal(selectEffectivePlan("PRO").id, "free");
+  it("throws on malformed or unknown identifiers instead of falling back to Free", () => {
+    for (const value of [
+      null,
+      undefined,
+      "unknown",
+      { id: "pro" },
+      "PRO",
+      "toString",
+      "",
+      42,
+    ]) {
+      assert.throws(
+        () => selectEffectivePlan(value),
+        /Unsupported effective plan ID/,
+      );
+    }
+  });
+
+  it("keeps the Free and Pro plan limits unchanged", () => {
+    assert.equal(FREE_PLAN.limits.processingMinutesPerMonth, 60);
+    assert.equal(FREE_PLAN.limits.chatMessagesPerVideo, 10);
+    assert.equal(PRO_PLAN.limits.processingMinutesPerMonth, 600);
+    assert.equal(PRO_PLAN.limits.chatMessagesPerVideo, 25);
   });
 });
 

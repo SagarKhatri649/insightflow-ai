@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { refreshCurrentUsage } from "@/actions/usage-actions";
 import {
+  createRefreshCoalescer,
   formatUsageMinutes,
   formatUsageResetLabel,
   getCommittedUsageMs,
@@ -20,7 +21,9 @@ import {
   getWholeUsageMinutes,
   isUsageExhausted,
   shouldAutoRefreshUsage,
+  USAGE_REFRESH_EVENT,
   USAGE_REFRESH_STALE_MS,
+  type RefreshCoalescer,
   type UsageDisplaySnapshot,
 } from "@/lib/usage-display";
 import { cn } from "@/lib/utils";
@@ -111,15 +114,14 @@ export default function SidebarUsageCard({
   const [refreshFailed, setRefreshFailed] = useState(false);
   const lastAttemptAtRef = useRef(Date.now());
   const requestIdRef = useRef(0);
-  const refreshingRef = useRef(false);
+  const coalescerRef = useRef<RefreshCoalescer | null>(null);
   const mountedRef = useRef(true);
   const hasHandledInitialPathnameRef = useRef(false);
   const lastPathnameRef = useRef(pathname);
 
-  const refresh = useCallback(async () => {
-    if (refreshingRef.current) return;
+  const performRefresh = useCallback(async () => {
+    if (!mountedRef.current) return;
 
-    refreshingRef.current = true;
     const requestId = ++requestIdRef.current;
     setIsRefreshing(true);
     setRefreshFailed(false);
@@ -141,10 +143,18 @@ export default function SidebarUsageCard({
     } finally {
       if (requestId === requestIdRef.current) {
         lastAttemptAtRef.current = Date.now();
-        refreshingRef.current = false;
         if (mountedRef.current) setIsRefreshing(false);
       }
     }
+  }, []);
+
+  if (coalescerRef.current === null) {
+    coalescerRef.current = createRefreshCoalescer(performRefresh);
+  }
+
+  const refresh = useCallback(() => {
+    if (!coalescerRef.current) return Promise.resolve();
+    return coalescerRef.current.request();
   }, []);
 
   useEffect(() => {
@@ -152,7 +162,6 @@ export default function SidebarUsageCard({
     return () => {
       mountedRef.current = false;
       requestIdRef.current += 1;
-      refreshingRef.current = false;
     };
   }, []);
 
@@ -160,7 +169,7 @@ export default function SidebarUsageCard({
     const canRefresh = shouldAutoRefreshUsage({
       isVisible: document.visibilityState === "visible",
       isOnline: navigator.onLine !== false,
-      isRefreshing: refreshingRef.current,
+      isRefreshing: coalescerRef.current?.isRunning() ?? false,
       lastAttemptAtMs: lastAttemptAtRef.current,
       nowMs: Date.now(),
       staleAfterMs: USAGE_REFRESH_STALE_MS,
@@ -184,16 +193,22 @@ export default function SidebarUsageCard({
   }, [pathname, autoRefreshIfStale]);
 
   useEffect(() => {
+    const refreshAfterPlanChange = () => {
+      void refresh();
+    };
+
     window.addEventListener("focus", autoRefreshIfStale);
     window.addEventListener("online", autoRefreshIfStale);
+    window.addEventListener(USAGE_REFRESH_EVENT, refreshAfterPlanChange);
     document.addEventListener("visibilitychange", autoRefreshIfStale);
 
     return () => {
       window.removeEventListener("focus", autoRefreshIfStale);
       window.removeEventListener("online", autoRefreshIfStale);
+      window.removeEventListener(USAGE_REFRESH_EVENT, refreshAfterPlanChange);
       document.removeEventListener("visibilitychange", autoRefreshIfStale);
     };
-  }, [autoRefreshIfStale]);
+  }, [autoRefreshIfStale, refresh]);
 
   if (!usage) {
     return (

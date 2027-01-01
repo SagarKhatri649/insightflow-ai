@@ -5,13 +5,18 @@
 import "server-only";
 import getDbConnection from "@/lib/db";
 import { getEffectivePlanForUser } from "@/lib/entitlements";
-import type { PlanId } from "@/lib/plans";
+import { userPlanAdvisoryLockQuery } from "@/lib/plan-lock-core";
+import { PLAN_CATALOG, type PlanDefinition, type PlanId } from "@/lib/plans";
 import { utcMonthPeriodFor, type UtcMonthPeriod } from "@/lib/usage-period";
+import {
+  resolveLifecycleDisplayPlan,
+  resolveProcessingBalance,
+  type ProcessingLedgerBalance,
+} from "@/lib/usage-ledger-core";
 import {
   DEFAULT_PROCESSING_RESERVATION_TTL_SECONDS,
   MAX_PROCESSING_IDEMPOTENCY_KEY_LENGTH,
-  isLocalVideoDurationAllowed,
-  isYouTubeVideoDurationAllowed,
+  MS_PER_MINUTE,
   isProcessingFailureCode,
   isProcessingOperationKind,
   isValidUsageUuid,
@@ -34,8 +39,6 @@ type NumericValue = number | string;
 type UsagePeriodDbRow = {
   period_start: string;
   period_end: string;
-  plan_id: string;
-  included_ms: NumericValue;
   period_reserved_ms: NumericValue;
   period_consumed_ms: NumericValue;
 };
@@ -53,16 +56,7 @@ type ProcessingReservationDbRow = UsagePeriodDbRow & {
   reservation_failure_code: string | null;
 };
 
-export type UsageBalance = {
-  readonly userId: string;
-  readonly periodStart: string;
-  readonly periodEnd: string;
-  readonly planId: PlanId;
-  readonly includedMs: number;
-  readonly reservedMs: number;
-  readonly consumedMs: number;
-  readonly remainingMs: number;
-};
+export type UsageBalance = ProcessingLedgerBalance;
 
 export type ProcessingReservation = {
   readonly id: string;
@@ -166,6 +160,8 @@ export type ExpireProcessingReservationsResult = {
 
 type ReserveProcessingDbRow = {
   reference_status: string;
+  duration_status: string;
+  active_plan_id: string | null;
   reservation_id: string | null;
   usage_period_id: string | null;
   user_id: string | null;
@@ -178,8 +174,6 @@ type ReserveProcessingDbRow = {
   reservation_failure_code: string | null;
   period_start: string | null;
   period_end: string | null;
-  plan_id: string | null;
-  included_ms: NumericValue | null;
   period_reserved_ms: NumericValue | null;
   period_consumed_ms: NumericValue | null;
 };
@@ -304,35 +298,33 @@ function rowToReservation(
   };
 }
 
-function rowToBalance(row: UsagePeriodDbRow, userId: string): UsageBalance {
-  const includedMs = toSafeInteger(row.included_ms, "included_ms");
-  const reservedMs = toSafeInteger(
-    row.period_reserved_ms,
-    "period reserved_ms",
-  );
-  const consumedMs = toSafeInteger(
-    row.period_consumed_ms,
-    "period consumed_ms",
-  );
-  return {
+function rowToBalance(
+  row: UsagePeriodDbRow,
+  userId: string,
+  plan: PlanDefinition,
+): UsageBalance {
+  return resolveProcessingBalance(
     userId,
-    periodStart: row.period_start,
-    periodEnd: row.period_end,
-    planId: toPlanId(row.plan_id),
-    includedMs,
-    reservedMs,
-    consumedMs,
-    remainingMs: Math.max(0, includedMs - reservedMs - consumedMs),
-  };
+    {
+      periodStart: row.period_start,
+      periodEnd: row.period_end,
+      reservedMs: toSafeInteger(row.period_reserved_ms, "period reserved_ms"),
+      consumedMs: toSafeInteger(row.period_consumed_ms, "period consumed_ms"),
+    },
+    plan,
+  );
 }
 
-function rowToReservationAndBalance(row: ProcessingReservationDbRow): {
+function rowToReservationAndBalance(
+  row: ProcessingReservationDbRow,
+  plan: PlanDefinition,
+): {
   reservation: ProcessingReservation;
   balance: UsageBalance;
 } {
   return {
     reservation: rowToReservation(row),
-    balance: rowToBalance(row, row.user_id),
+    balance: rowToBalance(row, row.user_id, plan),
   };
 }
 
@@ -350,23 +342,14 @@ function reserveRowToResult(row: ReserveProcessingDbRow): {
     row.reservation_status === null ||
     row.period_start === null ||
     row.period_end === null ||
-    row.plan_id === null ||
-    row.included_ms === null ||
+    row.active_plan_id === null ||
     row.period_reserved_ms === null ||
     row.period_consumed_ms === null
   ) {
     return null;
   }
 
-  const includedMs = toSafeInteger(row.included_ms, "included_ms");
-  const reservedMs = toSafeInteger(
-    row.period_reserved_ms,
-    "period reserved_ms",
-  );
-  const consumedMs = toSafeInteger(
-    row.period_consumed_ms,
-    "period consumed_ms",
-  );
+  const plan = PLAN_CATALOG[toPlanId(row.active_plan_id)];
 
   return {
     reservation: {
@@ -392,16 +375,16 @@ function reserveRowToResult(row: ReserveProcessingDbRow): {
       periodStart: row.period_start,
       periodEnd: row.period_end,
     },
-    balance: {
-      userId: row.user_id,
-      periodStart: row.period_start,
-      periodEnd: row.period_end,
-      planId: toPlanId(row.plan_id),
-      includedMs,
-      reservedMs,
-      consumedMs,
-      remainingMs: Math.max(0, includedMs - reservedMs - consumedMs),
-    },
+    balance: rowToBalance(
+      {
+        period_start: row.period_start,
+        period_end: row.period_end,
+        period_reserved_ms: row.period_reserved_ms,
+        period_consumed_ms: row.period_consumed_ms,
+      },
+      row.user_id,
+      plan,
+    ),
   };
 }
 
@@ -438,13 +421,12 @@ async function loadUsageBalanceForPeriod(
   sql: DbClient,
   userId: string,
   periodStart: string,
+  plan: PlanDefinition,
 ): Promise<UsageBalance | null> {
   const rows = (await sql`
     SELECT
       to_char(period_start, 'YYYY-MM-DD') AS period_start,
       to_char(period_end, 'YYYY-MM-DD') AS period_end,
-      plan_id,
-      included_ms,
       reserved_ms AS period_reserved_ms,
       consumed_ms AS period_consumed_ms
     FROM public.usage_periods
@@ -454,7 +436,7 @@ async function loadUsageBalanceForPeriod(
   `) as UsagePeriodDbRow[];
 
   const row = rows[0];
-  return row ? rowToBalance(row, userId) : null;
+  return row ? rowToBalance(row, userId, plan) : null;
 }
 
 async function loadCurrentOrEmptyBalance(
@@ -462,10 +444,10 @@ async function loadCurrentOrEmptyBalance(
   userId: string,
 ): Promise<UsageBalance> {
   const period = utcMonthPeriodFor(Date.now());
-  const plan = getEffectivePlanForUser(userId);
+  const plan = await getEffectivePlanForUser(userId);
   const includedMs = processingAllowanceMsForPlan(plan);
   return (
-    (await loadUsageBalanceForPeriod(sql, userId, period.startDate)) ??
+    (await loadUsageBalanceForPeriod(sql, userId, period.startDate, plan)) ??
     emptyBalance(userId, period, plan.id, includedMs)
   );
 }
@@ -535,8 +517,6 @@ async function loadActiveOrFinalizedReservation(
       r.failure_code AS reservation_failure_code,
       to_char(p.period_start, 'YYYY-MM-DD') AS period_start,
       to_char(p.period_end, 'YYYY-MM-DD') AS period_end,
-      p.plan_id,
-      p.included_ms,
       p.reserved_ms AS period_reserved_ms,
       p.consumed_ms AS period_consumed_ms
     FROM public.usage_reservations r
@@ -613,7 +593,9 @@ export async function reserveProcessingAllowance(
   await expireReservationsWithDb(sql, params.userId);
 
   // Replay fast path. If no matching active/finalized reservation exists, the
-  // single-statement write below remains the sole gate for new reservations.
+  // locked transaction below remains the sole gate for new reservations: it
+  // acquires the shared per-user plan lock, then resolves the active plan and
+  // applies duration/allowance checks to the single shared monthly ledger.
   const existingBeforeWrite = await loadActiveOrFinalizedReservation(
     sql,
     params.userId,
@@ -628,70 +610,74 @@ export async function reserveProcessingAllowance(
     };
   }
 
-  const plan = getEffectivePlanForUser(params.userId);
-  const includedMs = processingAllowanceMsForPlan(plan);
-
-  if (
-    params.operationKind === "local_transcription" &&
-    !isLocalVideoDurationAllowed(plan, durationValidation.durationMs)
-  ) {
-    const currentBalance = await loadCurrentOrEmptyBalance(sql, params.userId);
-    const concurrentReplay = await loadActiveOrFinalizedReservation(
-      sql,
-      params.userId,
-      params.operationKind,
-      params.idempotencyKey,
-    );
-    if (concurrentReplay) {
-      return {
-        status: "replay",
-        reservation: concurrentReplay,
-        currentBalance,
-      };
-    }
-    return {
-      status: "denied",
-      reason: "local_video_too_long",
-      currentBalance,
-    };
-  }
-
-  if (
-    params.operationKind === "youtube_import" &&
-    !isYouTubeVideoDurationAllowed(plan, durationValidation.durationMs)
-  ) {
-    const currentBalance = await loadCurrentOrEmptyBalance(sql, params.userId);
-    const concurrentReplay = await loadActiveOrFinalizedReservation(
-      sql,
-      params.userId,
-      params.operationKind,
-      params.idempotencyKey,
-    );
-    if (concurrentReplay) {
-      return {
-        status: "replay",
-        reservation: concurrentReplay,
-        currentBalance,
-      };
-    }
-    return {
-      status: "denied",
-      reason: "youtube_video_too_long",
-      currentBalance,
-    };
-  }
-
   const reservationMs = processingReservationMsForDuration(
     durationValidation.durationMs,
   );
   const period = utcMonthPeriodFor(Date.now());
+  const freePlan = PLAN_CATALOG.free;
+  const proPlan = PLAN_CATALOG.pro;
+  const freeAllowanceMs = processingAllowanceMsForPlan(freePlan);
+  const proAllowanceMs = processingAllowanceMsForPlan(proPlan);
+  const freeMaxLocalMs = freePlan.limits.maxLocalVideoMinutes * MS_PER_MINUTE;
+  const proMaxLocalMs = proPlan.limits.maxLocalVideoMinutes * MS_PER_MINUTE;
+  const freeMaxYoutubeMs =
+    freePlan.limits.maxYouTubeVideoMinutes * MS_PER_MINUTE;
+  const proMaxYoutubeMs = proPlan.limits.maxYouTubeVideoMinutes * MS_PER_MINUTE;
 
   const uploadIntentId = referenceIds.uploadIntentId;
   const workspaceItemId = referenceIds.workspaceItemId;
 
   try {
-    const rows = (await sql`
-      WITH locked_workspace AS (
+    const [, reserveRows] = await sql.transaction((txn) => [
+      userPlanAdvisoryLockQuery(txn, params.userId),
+      txn`
+      WITH active_plan_row AS (
+        SELECT plan_id
+        FROM public.user_plans
+        WHERE user_id = ${params.userId}
+        LIMIT 1
+      ),
+      resolved_plan AS (
+        SELECT COALESCE((SELECT plan_id FROM active_plan_row), 'free') AS plan_id
+      ),
+      plan_limits AS (
+        SELECT
+          plan_id,
+          (plan_id IN ('free', 'pro')) AS plan_valid,
+          CASE
+            WHEN plan_id = 'free' THEN ${freeAllowanceMs}::bigint
+            WHEN plan_id = 'pro' THEN ${proAllowanceMs}::bigint
+            ELSE NULL
+          END AS included_ms,
+          CASE
+            WHEN plan_id = 'free' THEN ${freeMaxLocalMs}::bigint
+            WHEN plan_id = 'pro' THEN ${proMaxLocalMs}::bigint
+            ELSE NULL
+          END AS max_local_ms,
+          CASE
+            WHEN plan_id = 'free' THEN ${freeMaxYoutubeMs}::bigint
+            WHEN plan_id = 'pro' THEN ${proMaxYoutubeMs}::bigint
+            ELSE NULL
+          END AS max_youtube_ms
+        FROM resolved_plan
+      ),
+      duration_check AS (
+        SELECT
+          CASE
+            WHEN NOT plan_valid THEN 'invalid_plan'
+            WHEN ${params.operationKind} = 'local_transcription'
+              AND ${durationValidation.durationMs}::bigint > max_local_ms
+              THEN 'local_video_too_long'
+            WHEN ${params.operationKind} = 'youtube_import'
+              AND ${durationValidation.durationMs}::bigint > max_youtube_ms
+              THEN 'youtube_video_too_long'
+            ELSE 'ok'
+          END AS duration_status,
+          CASE WHEN plan_valid THEN plan_id ELSE NULL END AS plan_id,
+          CASE WHEN plan_valid THEN included_ms ELSE NULL END AS included_ms
+        FROM plan_limits
+      ),
+      locked_workspace AS (
         SELECT w.id, w.upload_intent_id
         FROM public.workspace_items w
         WHERE ${workspaceItemId}::uuid IS NOT NULL
@@ -747,28 +733,32 @@ export async function reserveProcessingAllowance(
           ${params.userId},
           ${period.startDate}::date,
           ${period.endDate}::date,
-          ${plan.id},
-          ${includedMs},
+          duration_check.plan_id,
+          duration_check.included_ms,
           ${reservationMs},
           0,
           (now() AT TIME ZONE 'utc'),
           (now() AT TIME ZONE 'utc')
         FROM reference_check
+        CROSS JOIN duration_check
         WHERE reference_check.reference_status = 'ok'
+          AND duration_check.duration_status = 'ok'
         ON CONFLICT (user_id, period_start) DO UPDATE
         SET
+          included_ms = GREATEST(
+            usage_periods.included_ms,
+            EXCLUDED.included_ms
+          ),
           reserved_ms = usage_periods.reserved_ms + EXCLUDED.reserved_ms,
           updated_at = (now() AT TIME ZONE 'utc')
         WHERE usage_periods.reserved_ms
             + usage_periods.consumed_ms
-            + EXCLUDED.reserved_ms <= usage_periods.included_ms
+            + EXCLUDED.reserved_ms <= EXCLUDED.included_ms
         RETURNING
           id,
           user_id,
           to_char(period_start, 'YYYY-MM-DD') AS period_start,
           to_char(period_end, 'YYYY-MM-DD') AS period_end,
-          plan_id,
-          included_ms,
           reserved_ms,
           consumed_ms
       ),
@@ -812,6 +802,8 @@ export async function reserveProcessingAllowance(
       )
       SELECT
         reference_check.reference_status,
+        duration_check.duration_status,
+        duration_check.plan_id AS active_plan_id,
         inserted.id AS reservation_id,
         inserted.usage_period_id,
         inserted.user_id,
@@ -824,18 +816,55 @@ export async function reserveProcessingAllowance(
         inserted.failure_code AS reservation_failure_code,
         period.period_start,
         period.period_end,
-        period.plan_id,
-        period.included_ms,
         period.reserved_ms AS period_reserved_ms,
         period.consumed_ms AS period_consumed_ms
       FROM reference_check
+      CROSS JOIN duration_check
       LEFT JOIN inserted ON true
       LEFT JOIN period ON period.id = inserted.usage_period_id
-    `) as ReserveProcessingDbRow[];
+      `,
+    ]);
 
+    const rows = reserveRows as ReserveProcessingDbRow[];
     const row = rows[0];
     if (!row) {
       throw new Error("Processing reservation statement returned no outcome");
+    }
+
+    if (row.duration_status === "invalid_plan") {
+      throw new Error("Database returned an unsupported plan ID");
+    }
+
+    if (
+      row.duration_status === "local_video_too_long" ||
+      row.duration_status === "youtube_video_too_long"
+    ) {
+      const currentBalance = await loadCurrentOrEmptyBalance(
+        sql,
+        params.userId,
+      );
+      const concurrentReplay = await loadActiveOrFinalizedReservation(
+        sql,
+        params.userId,
+        params.operationKind,
+        params.idempotencyKey,
+      );
+      if (concurrentReplay) {
+        return {
+          status: "replay",
+          reservation: concurrentReplay,
+          currentBalance,
+        };
+      }
+      return {
+        status: "denied",
+        reason: row.duration_status,
+        currentBalance,
+      };
+    }
+
+    if (row.duration_status !== "ok") {
+      throw new Error("Database returned an unsupported duration status");
     }
 
     if (row.reference_status !== "ok") {
@@ -996,8 +1025,6 @@ export async function finalizeProcessingReservation(params: {
         p.user_id,
         to_char(p.period_start, 'YYYY-MM-DD') AS period_start,
         to_char(p.period_end, 'YYYY-MM-DD') AS period_end,
-        p.plan_id,
-        p.included_ms,
         p.reserved_ms AS period_reserved_ms,
         p.consumed_ms AS period_consumed_ms
     )
@@ -1014,8 +1041,6 @@ export async function finalizeProcessingReservation(params: {
       f.failure_code AS reservation_failure_code,
       u.period_start,
       u.period_end,
-      u.plan_id,
-      u.included_ms,
       u.period_reserved_ms,
       u.period_consumed_ms
     FROM updated_period u
@@ -1027,7 +1052,10 @@ export async function finalizeProcessingReservation(params: {
     return { updated: false };
   }
 
-  const mapped = rowToReservationAndBalance(row);
+  const plan = await resolveLifecycleDisplayPlan(() =>
+    getEffectivePlanForUser(params.userId),
+  );
+  const mapped = rowToReservationAndBalance(row, plan);
   return {
     updated: true,
     reservation: mapped.reservation,
@@ -1153,8 +1181,6 @@ export async function finalizeProcessingReservationWithWorkspaceItem(
         p.user_id,
         to_char(p.period_start, 'YYYY-MM-DD') AS period_start,
         to_char(p.period_end, 'YYYY-MM-DD') AS period_end,
-        p.plan_id,
-        p.included_ms,
         p.reserved_ms AS period_reserved_ms,
         p.consumed_ms AS period_consumed_ms
     )
@@ -1171,8 +1197,6 @@ export async function finalizeProcessingReservationWithWorkspaceItem(
       f.failure_code AS reservation_failure_code,
       u.period_start,
       u.period_end,
-      u.plan_id,
-      u.included_ms,
       u.period_reserved_ms,
       u.period_consumed_ms
     FROM finalized f
@@ -1184,7 +1208,10 @@ export async function finalizeProcessingReservationWithWorkspaceItem(
     return { status: "not_eligible" };
   }
 
-  const mapped = rowToReservationAndBalance(row);
+  const plan = await resolveLifecycleDisplayPlan(() =>
+    getEffectivePlanForUser(params.userId),
+  );
+  const mapped = rowToReservationAndBalance(row, plan);
   if (!mapped.reservation.workspaceItemId) {
     throw new Error("Finalized reservation is missing its workspace item");
   }
@@ -1248,8 +1275,6 @@ export async function releaseProcessingReservation(params: {
         p.user_id,
         to_char(p.period_start, 'YYYY-MM-DD') AS period_start,
         to_char(p.period_end, 'YYYY-MM-DD') AS period_end,
-        p.plan_id,
-        p.included_ms,
         p.reserved_ms AS period_reserved_ms,
         p.consumed_ms AS period_consumed_ms
     )
@@ -1266,8 +1291,6 @@ export async function releaseProcessingReservation(params: {
       r.failure_code AS reservation_failure_code,
       u.period_start,
       u.period_end,
-      u.plan_id,
-      u.included_ms,
       u.period_reserved_ms,
       u.period_consumed_ms
     FROM updated_period u
@@ -1279,7 +1302,10 @@ export async function releaseProcessingReservation(params: {
     return { updated: false };
   }
 
-  const mapped = rowToReservationAndBalance(row);
+  const plan = await resolveLifecycleDisplayPlan(() =>
+    getEffectivePlanForUser(params.userId),
+  );
+  const mapped = rowToReservationAndBalance(row, plan);
   return {
     updated: true,
     reservation: mapped.reservation,

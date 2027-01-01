@@ -4,9 +4,11 @@
 
 import "server-only";
 import getDbConnection from "@/lib/db";
-import { getEffectivePlanForUser } from "@/lib/entitlements";
+import { userPlanAdvisoryLockQuery } from "@/lib/plan-lock-core";
+import { PLAN_CATALOG } from "@/lib/plans";
 import {
   completeSuggestedAllowanceQuery,
+  resolveChatAllowancePlanSummary,
   resolveReservedChatAllowanceSummary,
   type ChatAllowanceSummary,
 } from "@/lib/chat-allowance-pure";
@@ -16,6 +18,7 @@ import {
   isChatAllowanceKind,
   isChatMessageReferenceValid,
   isValidUsageUuid,
+  selectEffectivePlan,
   type ChatAllowanceKind,
   type ChatAllowanceStatus,
 } from "@/lib/usage-policy";
@@ -38,8 +41,15 @@ type ChatAllowanceDbRow = {
   kind: string;
   chat_message_id: string | null;
   status: string;
+  plan_id?: unknown;
   suggested_answer?: string | null;
   suggested_question?: string | null;
+};
+
+type ChatAllowanceSummaryDbRow = {
+  plan_id: unknown;
+  pending_count: number | string;
+  completed_count: number | string;
 };
 
 export type ChatAllowanceReplayMetadata = {
@@ -172,19 +182,6 @@ function rowToSuggestedReplay(
   };
 }
 
-function buildSummary(
-  limit: number,
-  pendingCount: number,
-  completedCount: number,
-): ChatAllowanceSummary {
-  return {
-    limit,
-    pendingCount,
-    completedCount,
-    remainingSlots: Math.max(0, limit - pendingCount - completedCount),
-  };
-}
-
 async function releaseStalePendingWithDb(
   sql: DbClient,
   userId: string,
@@ -252,36 +249,29 @@ async function loadSummary(
   workspaceItemId: string,
 ): Promise<ChatAllowanceSummary | null> {
   const rows = (await sql`
+    WITH active_plan AS (
+      SELECT COALESCE(
+        (SELECT plan_id FROM public.user_plans WHERE user_id = ${userId} LIMIT 1),
+        'free'
+      ) AS plan_id
+    )
     SELECT
+      ap.plan_id AS plan_id,
       COUNT(r.id) FILTER (WHERE r.status = 'pending')::int AS pending_count,
       COUNT(r.id) FILTER (WHERE r.status = 'complete')::int AS completed_count
     FROM public.workspace_items w
+    CROSS JOIN active_plan ap
     LEFT JOIN public.chat_allowance_reservations r
       ON r.workspace_item_id = w.id
       AND r.user_id = w.user_id
+      AND (r.plan_id = ap.plan_id OR r.plan_id IS NULL)
     WHERE w.id = ${workspaceItemId}::uuid
       AND w.user_id = ${userId}
-  `) as Array<{
-    pending_count: number | string;
-    completed_count: number | string;
-  }>;
+    GROUP BY ap.plan_id
+  `) as ChatAllowanceSummaryDbRow[];
 
   const row = rows[0];
-  if (!row) {
-    return null;
-  }
-
-  const pendingCount = Number(row.pending_count);
-  const completedCount = Number(row.completed_count);
-  if (
-    !Number.isSafeInteger(pendingCount) ||
-    !Number.isSafeInteger(completedCount)
-  ) {
-    throw new Error("Database returned invalid chat allowance counts");
-  }
-
-  const limit = getEffectivePlanForUser(userId).limits.chatMessagesPerVideo;
-  return buildSummary(limit, pendingCount, completedCount);
+  return row ? resolveChatAllowancePlanSummary(row) : null;
 }
 
 async function requireOwnedSummary(
@@ -327,8 +317,6 @@ export async function reserveChatAllowance(
   assertRequestId(params.requestId);
   assertKind(params.kind);
 
-  const limit = getEffectivePlanForUser(params.userId).limits
-    .chatMessagesPerVideo;
   const chatMessageProvided =
     params.chatMessageId !== null && params.chatMessageId !== undefined;
   const chatMessageUsable =
@@ -337,6 +325,8 @@ export async function reserveChatAllowance(
     chatMessageProvided && chatMessageUsable
       ? (params.chatMessageId as string)
       : null;
+  const freeChatLimit = PLAN_CATALOG.free.limits.chatMessagesPerVideo;
+  const proChatLimit = PLAN_CATALOG.pro.limits.chatMessagesPerVideo;
   const sql = await getDbConnection();
 
   await releaseStalePendingWithDb(sql, params.userId, params.workspaceItemId);
@@ -349,62 +339,73 @@ export async function reserveChatAllowance(
   };
 
   try {
-    const [lockRows, existingRows, messageRows, insertRows, summaryRows] =
+    const [, lockRows, existingRows, messageRows, insertRows, summaryRows] =
       await sql.transaction((txn) => [
+        userPlanAdvisoryLockQuery(txn, params.userId),
         txn`
-          SELECT id
-          FROM public.workspace_items
-          WHERE id = ${params.workspaceItemId}::uuid
-            AND user_id = ${params.userId}
-          FOR UPDATE
-        `,
+        SELECT id
+        FROM public.workspace_items
+        WHERE id = ${params.workspaceItemId}::uuid
+          AND user_id = ${params.userId}
+        FOR UPDATE
+      `,
         txn`
-          SELECT
-            id,
-            workspace_item_id,
-            user_id,
-            request_id,
-            kind,
-            chat_message_id,
-            status,
-            suggested_answer,
-            suggested_question
-          FROM public.chat_allowance_reservations
-          WHERE workspace_item_id = ${params.workspaceItemId}::uuid
-            AND user_id = ${params.userId}
-            AND request_id = ${params.requestId}::uuid
-            AND status IN ('pending', 'complete')
-          ORDER BY created_at DESC
-          LIMIT 1
-        `,
+        SELECT
+          id,
+          workspace_item_id,
+          user_id,
+          request_id,
+          kind,
+          chat_message_id,
+          status,
+          suggested_answer,
+          suggested_question
+        FROM public.chat_allowance_reservations
+        WHERE workspace_item_id = ${params.workspaceItemId}::uuid
+          AND user_id = ${params.userId}
+          AND request_id = ${params.requestId}::uuid
+          AND status IN ('pending', 'complete')
+        ORDER BY created_at DESC
+        LIMIT 1
+      `,
         txn`
-          SELECT id, workspace_item_id, user_id
-          FROM public.chat_messages
-          WHERE ${chatMessageParameter}::uuid IS NOT NULL
-            AND id = ${chatMessageParameter}::uuid
-            AND workspace_item_id = ${params.workspaceItemId}::uuid
-            AND user_id = ${params.userId}
-          FOR SHARE
-        `,
+        SELECT id, workspace_item_id, user_id
+        FROM public.chat_messages
+        WHERE ${chatMessageParameter}::uuid IS NOT NULL
+          AND id = ${chatMessageParameter}::uuid
+          AND workspace_item_id = ${params.workspaceItemId}::uuid
+          AND user_id = ${params.userId}
+        FOR SHARE
+      `,
         txn`
-          INSERT INTO public.chat_allowance_reservations (
-            workspace_item_id,
-            user_id,
-            request_id,
-            kind,
-            chat_message_id,
-            status,
-            created_at
-          )
-          SELECT
-            ${params.workspaceItemId}::uuid,
-            ${params.userId},
-            ${params.requestId}::uuid,
-            ${params.kind},
-            ${chatMessageParameter}::uuid,
-            'pending',
-            (now() AT TIME ZONE 'utc')
-          WHERE EXISTS (
+        WITH active_plan AS (
+          SELECT COALESCE(
+            (SELECT plan_id FROM public.user_plans WHERE user_id = ${params.userId} LIMIT 1),
+            'free'
+          ) AS plan_id
+        )
+        INSERT INTO public.chat_allowance_reservations (
+          workspace_item_id,
+          user_id,
+          plan_id,
+          request_id,
+          kind,
+          chat_message_id,
+          status,
+          created_at
+        )
+        SELECT
+          ${params.workspaceItemId}::uuid,
+          ${params.userId},
+          ap.plan_id,
+          ${params.requestId}::uuid,
+          ${params.kind},
+          ${chatMessageParameter}::uuid,
+          'pending',
+          (now() AT TIME ZONE 'utc')
+        FROM active_plan ap
+        WHERE ap.plan_id IN ('free', 'pro')
+          AND EXISTS (
             SELECT 1
             FROM public.workspace_items
             WHERE id = ${params.workspaceItemId}::uuid
@@ -431,31 +432,46 @@ export async function reserveChatAllowance(
           )
           AND (
             SELECT COUNT(*)
-            FROM public.chat_allowance_reservations
-            WHERE workspace_item_id = ${params.workspaceItemId}::uuid
-              AND user_id = ${params.userId}
-              AND status IN ('pending', 'complete')
-          ) < ${limit}
-          RETURNING
-            id,
-            workspace_item_id,
-            user_id,
-            request_id,
-            kind,
-            chat_message_id,
-            status
-        `,
+            FROM public.chat_allowance_reservations counted
+            WHERE counted.workspace_item_id = ${params.workspaceItemId}::uuid
+              AND counted.user_id = ${params.userId}
+              AND counted.status IN ('pending', 'complete')
+              AND (counted.plan_id = ap.plan_id OR counted.plan_id IS NULL)
+          ) < CASE
+                WHEN ap.plan_id = 'free' THEN ${freeChatLimit}::int
+                ELSE ${proChatLimit}::int
+              END
+        RETURNING
+          id,
+          workspace_item_id,
+          user_id,
+          request_id,
+          kind,
+          chat_message_id,
+          status,
+          plan_id
+      `,
         txn`
-          SELECT
-            COUNT(r.id) FILTER (WHERE r.status = 'pending')::int AS pending_count,
-            COUNT(r.id) FILTER (WHERE r.status = 'complete')::int AS completed_count
-          FROM public.workspace_items w
-          LEFT JOIN public.chat_allowance_reservations r
-            ON r.workspace_item_id = w.id
-            AND r.user_id = w.user_id
-          WHERE w.id = ${params.workspaceItemId}::uuid
-            AND w.user_id = ${params.userId}
-        `,
+        WITH active_plan AS (
+          SELECT COALESCE(
+            (SELECT plan_id FROM public.user_plans WHERE user_id = ${params.userId} LIMIT 1),
+            'free'
+          ) AS plan_id
+        )
+        SELECT
+          ap.plan_id AS plan_id,
+          COUNT(r.id) FILTER (WHERE r.status = 'pending')::int AS pending_count,
+          COUNT(r.id) FILTER (WHERE r.status = 'complete')::int AS completed_count
+        FROM public.workspace_items w
+        CROSS JOIN active_plan ap
+        LEFT JOIN public.chat_allowance_reservations r
+          ON r.workspace_item_id = w.id
+          AND r.user_id = w.user_id
+          AND (r.plan_id = ap.plan_id OR r.plan_id IS NULL)
+        WHERE w.id = ${params.workspaceItemId}::uuid
+          AND w.user_id = ${params.userId}
+        GROUP BY ap.plan_id
+      `,
       ]);
 
     const lockedItem = (lockRows as Array<{ id: string }>)[0];
@@ -539,13 +555,11 @@ export async function reserveChatAllowance(
       // The summary was read inside the same committed transaction as the
       // insert. Building it must never throw here: a post-commit failure would
       // hide the reservation ID and strand a pending row that still holds a
-      // slot until stale cleanup.
-      const summaryRow = (
-        summaryRows as Array<{
-          pending_count: number | string;
-          completed_count: number | string;
-        }>
-      )[0];
+      // slot until stale cleanup. The insert only succeeds for a validated
+      // active plan, so the returned plan ID determines the same limit.
+      const summaryRow = (summaryRows as ChatAllowanceSummaryDbRow[])[0];
+      const limit = selectEffectivePlan(inserted.plan_id).limits
+        .chatMessagesPerVideo;
       return {
         status: "reserved",
         reservation: rowToChatReservation(inserted),

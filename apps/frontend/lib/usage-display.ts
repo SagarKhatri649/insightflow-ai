@@ -2,6 +2,52 @@ import { PLAN_CATALOG, PLAN_IDS } from "./plans";
 
 export const MS_PER_USAGE_MINUTE = 60_000;
 export const USAGE_REFRESH_STALE_MS = 60_000;
+export const USAGE_REFRESH_EVENT = "insightflow:usage-refresh";
+
+export type RefreshCoalescer = {
+  readonly request: () => Promise<void>;
+  readonly isRunning: () => boolean;
+};
+
+/**
+ * Serializes async refresh work. A request made while a run is active is
+ * queued as one follow-up run after the active run settles; repeated queued
+ * requests collapse into that single follow-up. A failed run releases the
+ * lock so a later request can retry.
+ */
+export function createRefreshCoalescer(
+  runOnce: () => Promise<void>,
+): RefreshCoalescer {
+  let active: Promise<void> | null = null;
+  let pending = false;
+
+  async function drain(): Promise<void> {
+    try {
+      await runOnce();
+      while (pending) {
+        pending = false;
+        await runOnce();
+      }
+    } finally {
+      active = null;
+      pending = false;
+    }
+  }
+
+  return {
+    request() {
+      if (active) {
+        pending = true;
+        return active;
+      }
+      active = drain();
+      return active;
+    },
+    isRunning() {
+      return active !== null;
+    },
+  };
+}
 
 const utcDateFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",

@@ -14,6 +14,7 @@ import {
 import {
   completeChatTurnAllowanceQuery,
   completeSuggestedAllowanceQuery,
+  resolveChatAllowancePlanSummary,
   resolveReservedChatAllowanceSummary,
 } from "../lib/chat-allowance-pure";
 
@@ -173,6 +174,63 @@ describe("chat allowance answer flow", () => {
       "complete:grounded answer",
       "release",
     ]);
+  });
+});
+
+describe("plan-aware chat allowance summary", () => {
+  it("uses the Free 10 and Pro 25 limits from the stored plan ID", () => {
+    assert.deepEqual(
+      resolveChatAllowancePlanSummary({
+        plan_id: "free",
+        pending_count: 2,
+        completed_count: 3,
+      }),
+      {
+        limit: 10,
+        pendingCount: 2,
+        completedCount: 3,
+        remainingSlots: 5,
+      },
+    );
+    assert.deepEqual(
+      resolveChatAllowancePlanSummary({
+        plan_id: "pro",
+        pending_count: 2,
+        completed_count: 23,
+      }),
+      {
+        limit: 25,
+        pendingCount: 2,
+        completedCount: 23,
+        remainingSlots: 0,
+      },
+    );
+  });
+
+  it("throws on invalid stored plans instead of falling back to Free", () => {
+    for (const planId of ["enterprise", "PRO", "", null, 42]) {
+      assert.throws(
+        () =>
+          resolveChatAllowancePlanSummary({
+            plan_id: planId,
+            pending_count: 0,
+            completed_count: 0,
+          }),
+        /Unsupported effective plan ID/,
+      );
+    }
+  });
+
+  it("throws on malformed counts", () => {
+    assert.throws(
+      () =>
+        resolveChatAllowancePlanSummary({
+          plan_id: "free",
+          pending_count: "not-a-number",
+          completed_count: 1,
+        }),
+      /invalid chat allowance counts/,
+    );
   });
 });
 

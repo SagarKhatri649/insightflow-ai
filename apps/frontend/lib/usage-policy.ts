@@ -2,7 +2,6 @@
 // This module must stay free of database, Clerk, Next.js and provider imports.
 
 import {
-  FREE_PLAN,
   PLAN_CATALOG,
   PLAN_IDS,
   type PlanDefinition,
@@ -211,20 +210,20 @@ export function processingAllowanceMsForPlan(plan: PlanDefinition): number {
 }
 
 /**
- * Resolves an effective plan from a trusted server-side plan identifier only.
- * Unknown values and unavailable plans fall back to Free; no client input can
- * grant an unavailable plan.
+ * Resolves a valid stored plan identifier to its catalog definition. The
+ * `available` flag controls public presentation only; trusted persisted plans
+ * resolve independently. Invalid identifiers throw rather than fall back so
+ * malformed stored data is never silently downgraded.
  */
 export function selectEffectivePlan(trustedPlanId: unknown): PlanDefinition {
   if (
     typeof trustedPlanId !== "string" ||
     !(PLAN_IDS as readonly string[]).includes(trustedPlanId)
   ) {
-    return FREE_PLAN;
+    throw new TypeError("Unsupported effective plan ID");
   }
 
-  const candidate = PLAN_CATALOG[trustedPlanId as PlanId];
-  return candidate.available ? candidate : FREE_PLAN;
+  return PLAN_CATALOG[trustedPlanId as PlanId];
 }
 
 export type ProcessingIdempotencyKeyValidation =

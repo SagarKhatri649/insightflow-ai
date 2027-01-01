@@ -2,7 +2,7 @@
 // Kept free of `server-only`, database and Next.js imports so the completion
 // fencing and reservation-summary fallbacks can be unit tested directly.
 
-import { isValidUsageUuid } from "./usage-policy";
+import { isValidUsageUuid, selectEffectivePlan } from "./usage-policy";
 
 export type ChatAllowanceSummary = {
   readonly limit: number;
@@ -44,6 +44,10 @@ export type CompleteSuggestedAllowanceParams = {
 export type ReservedChatAllowanceSummaryRow = {
   readonly pending_count: number | string;
   readonly completed_count: number | string;
+};
+
+export type ChatAllowancePlanSummaryRow = ReservedChatAllowanceSummaryRow & {
+  readonly plan_id: unknown;
 };
 
 function assertUserId(userId: string): void {
@@ -99,6 +103,30 @@ function buildSummary(
     completedCount,
     remainingSlots: Math.max(0, limit - pendingCount - completedCount),
   };
+}
+
+/**
+ * Builds a summary for the active plan from counts read in the same statement
+ * or transaction. Invalid stored plan IDs and malformed counts throw rather
+ * than silently falling back to Free or a zeroed allowance.
+ */
+export function resolveChatAllowancePlanSummary(
+  row: ChatAllowancePlanSummaryRow,
+): ChatAllowanceSummary {
+  const pendingCount = Number(row.pending_count);
+  const completedCount = Number(row.completed_count);
+  if (
+    !Number.isSafeInteger(pendingCount) ||
+    !Number.isSafeInteger(completedCount)
+  ) {
+    throw new Error("Database returned invalid chat allowance counts");
+  }
+
+  // Active-plan rows count for that plan; legacy plan_id IS NULL rows are
+  // unassigned and are counted by SQL conservatively against whichever plan is
+  // active so a switch never grants extra chat capacity from unknown history.
+  const limit = selectEffectivePlan(row.plan_id).limits.chatMessagesPerVideo;
+  return buildSummary(limit, pendingCount, completedCount);
 }
 
 /**

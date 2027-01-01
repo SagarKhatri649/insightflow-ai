@@ -11,8 +11,8 @@ export type PlanFeature = {
 };
 
 /**
- * Proposed limits for a plan. These values are configuration only; they do not
- * mean that usage tracking or server-side enforcement exists.
+ * Limits for a plan. Server-side processing and chat allowances resolve the
+ * active persisted plan and enforce these values.
  */
 export type PlanLimits = {
   /** Processing minutes allowed in each UTC calendar-month usage period. */
@@ -81,7 +81,7 @@ export const PRO_PLAN = {
     ...CORE_FEATURES,
   ],
   highlighted: true,
-  available: false,
+  available: true,
 } as const satisfies PlanDefinition;
 
 export const PLAN_CATALOG = {

@@ -2,6 +2,8 @@
 // only; no usage enforcement or billing is exercised here.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import {
   FREE_PLAN,
@@ -22,14 +24,14 @@ describe("approved plan catalog invariants", () => {
     assert.equal(FREE_PLAN.available, true);
   });
 
-  it("preserves the approved Pro limits while keeping Pro unavailable", () => {
+  it("preserves the approved Pro limits and makes Pro selectable", () => {
     assert.equal(PRO_PLAN.id, "pro");
     assert.equal(PRO_PLAN.monthlyPriceUsd, 10);
     assert.equal(PRO_PLAN.limits.processingMinutesPerMonth, 600);
     assert.equal(PRO_PLAN.limits.maxLocalVideoMinutes, 180);
     assert.equal(PRO_PLAN.limits.maxYouTubeVideoMinutes, 180);
     assert.equal(PRO_PLAN.limits.chatMessagesPerVideo, 25);
-    assert.equal(PRO_PLAN.available, false);
+    assert.equal(PRO_PLAN.available, true);
   });
 
   it("keeps the catalog ordered and backed by the shared plan IDs", () => {
@@ -51,5 +53,28 @@ describe("approved plan catalog invariants", () => {
         assert.equal(featureIds.includes(required), true);
       }
     }
+  });
+
+  it("presents the same catalog limits in pricing and Settings", () => {
+    const pricing = readFileSync(
+      path.join(process.cwd(), "components", "home", "pricing-section.tsx"),
+      "utf8",
+    );
+    const settingsSwitcher = readFileSync(
+      path.join(process.cwd(), "components", "settings", "plan-switcher.tsx"),
+      "utf8",
+    );
+
+    for (const field of [
+      "processingMinutesPerMonth",
+      "maxLocalVideoMinutes",
+      "maxYouTubeVideoMinutes",
+      "chatMessagesPerVideo",
+    ]) {
+      const reference = new RegExp(`plan\\.limits\\.${field}`);
+      assert.match(pricing, reference);
+      assert.match(settingsSwitcher, reference);
+    }
+    assert.doesNotMatch(pricing, /Coming soon/i);
   });
 });

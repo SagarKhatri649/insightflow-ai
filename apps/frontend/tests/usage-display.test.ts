@@ -2,8 +2,11 @@
 // database or server runtime is involved.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  createRefreshCoalescer,
   formatUsageMinutes,
   formatUsageResetLabel,
   getCommittedUsageMinutes,
@@ -50,6 +53,22 @@ describe("usage display DTO", () => {
     assert.equal("userId" in snapshot, false);
     assert.equal(formatUsageMinutes(snapshot.remainingMs), "60");
     assert.equal(getCommittedUsageMinutes(snapshot), 0);
+  });
+
+  it("maps a Pro ledger snapshot to 600 included minutes", () => {
+    const snapshot = toUsageDisplaySnapshot(
+      balance({
+        planId: "pro",
+        includedMs: 600 * MINUTE,
+        consumedMs: 20 * MINUTE,
+        remainingMs: 580 * MINUTE,
+      }),
+    );
+
+    assert.equal(snapshot.planName, "Pro");
+    assert.equal(snapshot.includedMs, 600 * MINUTE);
+    assert.equal(snapshot.consumedMs, 20 * MINUTE);
+    assert.equal(snapshot.remainingMs, 580 * MINUTE);
   });
 
   it("derives plan labels from the catalog without inferring availability", () => {
@@ -258,5 +277,110 @@ describe("refresh staleness policy", () => {
       }),
       true,
     );
+  });
+});
+
+describe("refresh coalescer", () => {
+  it("queues one follow-up run when a plan switch arrives during an active refresh", async () => {
+    let releaseFirst: (() => void) | undefined;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const events: string[] = [];
+    let runs = 0;
+
+    const coalescer = createRefreshCoalescer(async () => {
+      runs += 1;
+      const runNumber = runs;
+      events.push(`start:${runNumber}`);
+      if (runNumber === 1) await firstGate;
+      events.push(`finish:${runNumber}`);
+    });
+
+    const first = coalescer.request();
+    assert.equal(coalescer.isRunning(), true);
+    assert.equal(runs, 1);
+
+    const queued = coalescer.request();
+    assert.equal(queued, first);
+    assert.equal(runs, 1);
+
+    releaseFirst?.();
+    await Promise.all([first, queued]);
+
+    assert.equal(runs, 2);
+    assert.deepEqual(events, ["start:1", "finish:1", "start:2", "finish:2"]);
+    assert.equal(coalescer.isRunning(), false);
+  });
+
+  it("coalesces repeated requests during an active run into one follow-up", async () => {
+    let releaseFirst: (() => void) | undefined;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let runs = 0;
+
+    const coalescer = createRefreshCoalescer(async () => {
+      runs += 1;
+      if (runs === 1) await firstGate;
+    });
+
+    const first = coalescer.request();
+    const second = coalescer.request();
+    const third = coalescer.request();
+    assert.equal(second, first);
+    assert.equal(third, first);
+
+    releaseFirst?.();
+    await first;
+
+    assert.equal(runs, 2);
+    assert.equal(coalescer.isRunning(), false);
+  });
+
+  it("releases the lock after a failed run so a later refresh can retry", async () => {
+    let attempts = 0;
+    const coalescer = createRefreshCoalescer(async () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error("refresh failed");
+    });
+
+    await assert.rejects(coalescer.request(), /refresh failed/);
+    assert.equal(coalescer.isRunning(), false);
+
+    await coalescer.request();
+    assert.equal(attempts, 2);
+  });
+
+  it("runs sequential requests independently when idle", async () => {
+    let runs = 0;
+    const coalescer = createRefreshCoalescer(async () => {
+      runs += 1;
+    });
+
+    await coalescer.request();
+    await coalescer.request();
+
+    assert.equal(runs, 2);
+  });
+
+  it("wires the sidebar plan-switch listener through the queued refresh", () => {
+    const source = readFileSync(
+      path.join(
+        process.cwd(),
+        "components",
+        "common",
+        "sidebar-usage-card.tsx",
+      ),
+      "utf8",
+    );
+
+    assert.match(source, /createRefreshCoalescer\(performRefresh\)/);
+    assert.match(source, /coalescerRef\.current\.request\(\)/);
+    assert.match(
+      source,
+      /window\.addEventListener\(USAGE_REFRESH_EVENT, refreshAfterPlanChange\)/,
+    );
+    assert.match(source, /if \(canRefresh\) void refresh\(\)/);
   });
 });

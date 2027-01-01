@@ -1,7 +1,10 @@
 import { currentUser } from "@clerk/nextjs/server";
-import { CalendarDays, Mail, UserRound } from "lucide-react";
+import { CalendarDays, Layers, Mail, UserRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import ManageAccountButton from "@/components/settings/manage-account-button";
+import PlanSwitcher from "@/components/settings/plan-switcher";
+import { getEffectivePlanForUser } from "@/lib/entitlements";
+import type { PlanId } from "@/lib/plans";
 
 function formatAccountCreatedAt(createdAt: number | null) {
   if (!createdAt) return null;
@@ -30,6 +33,13 @@ export default async function SettingsPage() {
     null;
   const primaryEmail = user.primaryEmailAddress?.emailAddress?.trim() || null;
   const accountCreatedAt = formatAccountCreatedAt(user.createdAt);
+
+  let currentPlanId: PlanId | null = null;
+  try {
+    currentPlanId = (await getEffectivePlanForUser(user.id)).id;
+  } catch {
+    currentPlanId = null;
+  }
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-section px-page-margin py-gutter-lg lg:py-gutter-xl">
@@ -99,6 +109,38 @@ export default async function SettingsPage() {
             </dd>
           </div>
         </dl>
+      </section>
+
+      <section
+        aria-labelledby="plan-settings-heading"
+        className="overflow-hidden rounded-card border border-border bg-surface-1 shadow-e1"
+      >
+        <div className="flex items-center gap-gutter-md border-b border-divider p-gutter-lg">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-border bg-accent-subtle text-on-accent-subtle">
+            <Layers aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h2
+              id="plan-settings-heading"
+              className="font-heading text-title-md text-text"
+            >
+              Plan
+            </h2>
+            <p className="mt-gutter-xs text-body-sm text-text-secondary">
+              Switch between Free and Pro at any time. No payment is collected.
+            </p>
+          </div>
+        </div>
+
+        <div className="p-gutter-lg">
+          {currentPlanId ? (
+            <PlanSwitcher initialPlanId={currentPlanId} />
+          ) : (
+            <p role="alert" className="text-body-sm text-error">
+              Plan details are temporarily unavailable. Please try again later.
+            </p>
+          )}
+        </div>
       </section>
 
       <section
