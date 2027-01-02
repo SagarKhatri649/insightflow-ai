@@ -3,6 +3,8 @@
 // or external provider is involved.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import {
   classifySuggestedAllowanceReservation,
@@ -178,7 +180,7 @@ describe("chat allowance answer flow", () => {
 });
 
 describe("plan-aware chat allowance summary", () => {
-  it("uses the Free 10 and Pro 25 limits from the stored plan ID", () => {
+  it("uses the Free 10 and Pro 35 limits from the stored plan ID", () => {
     assert.deepEqual(
       resolveChatAllowancePlanSummary({
         plan_id: "free",
@@ -196,12 +198,12 @@ describe("plan-aware chat allowance summary", () => {
       resolveChatAllowancePlanSummary({
         plan_id: "pro",
         pending_count: 2,
-        completed_count: 23,
+        completed_count: 33,
       }),
       {
-        limit: 25,
+        limit: 35,
         pendingCount: 2,
-        completedCount: 23,
+        completedCount: 33,
         remainingSlots: 0,
       },
     );
@@ -709,5 +711,58 @@ describe("suggested-answer allowance", () => {
     assert.equal(providerCalls, 1);
     assert.equal(completionCalls, 1);
     assert.equal(releaseCalls, 0);
+  });
+});
+
+describe("unified chat allowance SQL boundary", () => {
+  const source = readFileSync(
+    path.join(process.cwd(), "lib", "chat-allowance.ts"),
+    "utf8",
+  );
+
+  it("counts each owned video's pending and complete rows without plan filters", () => {
+    assert.ok(!source.includes("counted.plan_id"));
+    assert.ok(!source.includes("r.plan_id"));
+    assert.ok(source.includes("AND counted.status IN ('pending', 'complete')"));
+    assert.ok(
+      source.includes(
+        "WHERE counted.workspace_item_id = ${params.workspaceItemId}::uuid",
+      ),
+    );
+    assert.ok(source.includes("AND counted.user_id = ${params.userId}"));
+    assert.ok(source.includes("ON r.workspace_item_id = w.id"));
+    assert.ok(source.includes("AND r.user_id = w.user_id"));
+    assert.ok(
+      source.includes(
+        "COUNT(r.id) FILTER (WHERE r.status = 'pending')::int AS pending_count",
+      ),
+    );
+    assert.ok(
+      source.includes(
+        "COUNT(r.id) FILTER (WHERE r.status = 'complete')::int AS completed_count",
+      ),
+    );
+    assert.ok(
+      source.includes("WHEN ap.plan_id = 'free' THEN ${freeChatLimit}::int"),
+    );
+    assert.ok(source.includes("ELSE ${proChatLimit}::int"));
+  });
+
+  it("keeps completion, release, and stale expiry independent of plan attribution", () => {
+    const staleStart = source.indexOf(
+      "async function releaseStalePendingWithDb",
+    );
+    const staleEnd = source.indexOf("async function loadActiveChatReservation");
+    assert.ok(staleStart >= 0 && staleEnd > staleStart);
+    assert.ok(!source.slice(staleStart, staleEnd).includes("plan_id"));
+
+    const lifecycleStart = source.indexOf(
+      "export async function completeChatAllowance",
+    );
+    const lifecycleEnd = source.indexOf(
+      "export async function getChatAllowanceSummary",
+    );
+    assert.ok(lifecycleStart >= 0 && lifecycleEnd > lifecycleStart);
+    assert.ok(!source.slice(lifecycleStart, lifecycleEnd).includes("plan_id"));
   });
 });

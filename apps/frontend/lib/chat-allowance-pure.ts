@@ -122,9 +122,10 @@ export function resolveChatAllowancePlanSummary(
     throw new Error("Database returned invalid chat allowance counts");
   }
 
-  // Active-plan rows count for that plan; legacy plan_id IS NULL rows are
-  // unassigned and are counted by SQL conservatively against whichever plan is
-  // active so a switch never grants extra chat capacity from unknown history.
+  // Pending and completed reservations count toward one per-video total
+  // regardless of their stored plan attribution, including legacy plan_id IS
+  // NULL rows. The active plan determines only the applicable limit, so a
+  // switch never resets or splits chat capacity.
   const limit = selectEffectivePlan(row.plan_id).limits.chatMessagesPerVideo;
   return buildSummary(limit, pendingCount, completedCount);
 }

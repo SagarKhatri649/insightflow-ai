@@ -96,6 +96,6 @@ describe("effective plan resolution", () => {
     assert.equal(free.limits.processingMinutesPerMonth, 60);
     assert.equal(free.limits.chatMessagesPerVideo, 10);
     assert.equal(pro.limits.processingMinutesPerMonth, 600);
-    assert.equal(pro.limits.chatMessagesPerVideo, 25);
+    assert.equal(pro.limits.chatMessagesPerVideo, 35);
   });
 });

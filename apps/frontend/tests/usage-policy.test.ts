@@ -692,7 +692,7 @@ describe("effective plan resolution", () => {
     assert.equal(FREE_PLAN.limits.processingMinutesPerMonth, 60);
     assert.equal(FREE_PLAN.limits.chatMessagesPerVideo, 10);
     assert.equal(PRO_PLAN.limits.processingMinutesPerMonth, 600);
-    assert.equal(PRO_PLAN.limits.chatMessagesPerVideo, 25);
+    assert.equal(PRO_PLAN.limits.chatMessagesPerVideo, 35);
   });
 });
 
@@ -803,6 +803,85 @@ describe("chat allowance rules", () => {
     // supplied new allowance records participate in counting.
     assert.equal(countCompletedChatAllowance([]), 0);
     assert.equal(countOccupiedChatAllowance([]), 0);
+  });
+});
+
+describe("unified per-video chat allowance across plan switches", () => {
+  const request = {
+    workspaceItemId: WORKSPACE_ID,
+    userId: USER_ID,
+    requestId: REQUEST_ID,
+    kind: "chat" as const,
+  };
+  const freeLimit = FREE_PLAN.limits.chatMessagesPerVideo;
+  const proLimit = PRO_PLAN.limits.chatMessagesPerVideo;
+
+  it("allows a Free reservation at 9 occupied slots and blocks at 10", () => {
+    assert.equal(
+      decideChatAllowanceAction(null, request, 9, freeLimit),
+      "reserve",
+    );
+    assert.equal(
+      decideChatAllowanceAction(null, request, 10, freeLimit),
+      "limit_reached",
+    );
+  });
+
+  it("allows a Pro reservation at 34 occupied slots and blocks at 35", () => {
+    assert.equal(
+      decideChatAllowanceAction(null, request, 34, proLimit),
+      "reserve",
+    );
+    assert.equal(
+      decideChatAllowanceAction(null, request, 35, proLimit),
+      "limit_reached",
+    );
+  });
+
+  it("counts mixed-plan, legacy, pending and completed slots but not released rows", () => {
+    const records = [
+      { planId: "free", kind: "chat", status: "complete" },
+      { planId: "pro", kind: "suggested", status: "pending" },
+      { planId: null, kind: "chat", status: "complete" },
+      { planId: "pro", kind: "chat", status: "released" },
+    ] as const;
+
+    assert.equal(countOccupiedChatAllowance(records), 3);
+    assert.equal(countCompletedChatAllowance(records), 2);
+  });
+
+  it("preserves Free usage after switching to Pro and allows up to 35 total", () => {
+    assert.equal(
+      decideChatAllowanceAction(null, request, 10, freeLimit),
+      "limit_reached",
+    );
+    assert.equal(
+      decideChatAllowanceAction(null, request, 10, proLimit),
+      "reserve",
+    );
+    assert.equal(
+      decideChatAllowanceAction(null, request, 34, proLimit),
+      "reserve",
+    );
+    assert.equal(
+      decideChatAllowanceAction(null, request, 35, proLimit),
+      "limit_reached",
+    );
+  });
+
+  it("preserves Pro history after switching to Free and blocks at the Free cap", () => {
+    assert.equal(
+      decideChatAllowanceAction(null, request, 24, proLimit),
+      "reserve",
+    );
+    assert.equal(
+      decideChatAllowanceAction(null, request, 24, freeLimit),
+      "limit_reached",
+    );
+    assert.equal(
+      decideChatAllowanceAction(null, request, 10, freeLimit),
+      "limit_reached",
+    );
   });
 });
 

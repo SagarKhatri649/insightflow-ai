@@ -30,7 +30,7 @@ describe("approved plan catalog invariants", () => {
     assert.equal(PRO_PLAN.limits.processingMinutesPerMonth, 600);
     assert.equal(PRO_PLAN.limits.maxLocalVideoMinutes, 180);
     assert.equal(PRO_PLAN.limits.maxYouTubeVideoMinutes, 180);
-    assert.equal(PRO_PLAN.limits.chatMessagesPerVideo, 25);
+    assert.equal(PRO_PLAN.limits.chatMessagesPerVideo, 35);
     assert.equal(PRO_PLAN.available, true);
   });
 

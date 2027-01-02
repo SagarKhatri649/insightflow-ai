@@ -1,6 +1,7 @@
 // Server-only per-video chat allowance ledger. Pending and completed rows hold
-// a slot; only completed rows count against the allowance. Historical
-// chat_messages rows are never counted because they have no allowance row.
+// a slot across all plan attributions; only completed rows count as consumed.
+// Historical chat_messages rows are never counted because they have no
+// allowance row.
 
 import "server-only";
 import getDbConnection from "@/lib/db";
@@ -264,7 +265,6 @@ async function loadSummary(
     LEFT JOIN public.chat_allowance_reservations r
       ON r.workspace_item_id = w.id
       AND r.user_id = w.user_id
-      AND (r.plan_id = ap.plan_id OR r.plan_id IS NULL)
     WHERE w.id = ${workspaceItemId}::uuid
       AND w.user_id = ${userId}
     GROUP BY ap.plan_id
@@ -436,7 +436,6 @@ export async function reserveChatAllowance(
             WHERE counted.workspace_item_id = ${params.workspaceItemId}::uuid
               AND counted.user_id = ${params.userId}
               AND counted.status IN ('pending', 'complete')
-              AND (counted.plan_id = ap.plan_id OR counted.plan_id IS NULL)
           ) < CASE
                 WHEN ap.plan_id = 'free' THEN ${freeChatLimit}::int
                 ELSE ${proChatLimit}::int
@@ -467,7 +466,6 @@ export async function reserveChatAllowance(
         LEFT JOIN public.chat_allowance_reservations r
           ON r.workspace_item_id = w.id
           AND r.user_id = w.user_id
-          AND (r.plan_id = ap.plan_id OR r.plan_id IS NULL)
         WHERE w.id = ${params.workspaceItemId}::uuid
           AND w.user_id = ${params.userId}
         GROUP BY ap.plan_id

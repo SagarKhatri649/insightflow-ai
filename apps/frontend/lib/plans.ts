@@ -74,7 +74,7 @@ export const PRO_PLAN = {
     processingMinutesPerMonth: 600,
     maxLocalVideoMinutes: 180,
     maxYouTubeVideoMinutes: 180,
-    chatMessagesPerVideo: 25,
+    chatMessagesPerVideo: 35,
   },
   features: [
     { id: "everything-in-free", label: "Everything in Free" },
