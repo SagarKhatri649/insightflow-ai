@@ -4,6 +4,8 @@ import { useClerk, useSession } from "@clerk/nextjs";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { resolveSafeAuthDestination } from "@/lib/auth-redirect";
+import type { PlanId } from "@/lib/plans";
+import { buildSettingsPlanPath } from "@/lib/plan-selection";
 
 import AuthLoadingOverlay from "./auth-loading-overlay";
 import { type AuthFlow, consumeAuthHandoff, getAuthPath } from "./auth-handoff";
@@ -12,10 +14,20 @@ const OVERLAY_DURATION_MS = 2_000;
 
 type CompletionPhase = "checking" | "overlay";
 
+type PlanReview = {
+  readonly planId: PlanId;
+  readonly setupFailed: boolean;
+};
+
 export default function AuthCompletion({
   flow,
   handoff,
-}: Readonly<{ flow: AuthFlow; handoff: string }>) {
+  planReview = null,
+}: Readonly<{
+  flow: AuthFlow;
+  handoff: string;
+  planReview?: PlanReview | null;
+}>) {
   const clerk = useClerk();
   const { isLoaded, isSignedIn, session } = useSession();
   const sessionStatus = session?.status;
@@ -48,8 +60,9 @@ export default function AuthCompletion({
 
     let candidate = "";
     try {
-      candidate =
-        flow === "sign-up"
+      candidate = planReview
+        ? buildSettingsPlanPath(planReview.planId, planReview.setupFailed)
+        : flow === "sign-up"
           ? clerk.buildAfterSignUpUrl()
           : clerk.buildAfterSignInUrl();
     } catch {
@@ -74,7 +87,15 @@ export default function AuthCompletion({
 
     setDestination(safeDestination);
     setPhase("overlay");
-  }, [clerk, flow, hasPendingTask, isLoaded, isSignedIn, sessionStatus]);
+  }, [
+    clerk,
+    flow,
+    hasPendingTask,
+    isLoaded,
+    isSignedIn,
+    planReview,
+    sessionStatus,
+  ]);
 
   useLayoutEffect(() => {
     if (phase !== "overlay") return;

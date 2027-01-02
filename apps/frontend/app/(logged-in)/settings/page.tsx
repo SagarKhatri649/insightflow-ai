@@ -5,6 +5,14 @@ import ManageAccountButton from "@/components/settings/manage-account-button";
 import PlanSwitcher from "@/components/settings/plan-switcher";
 import { getEffectivePlanForUser } from "@/lib/entitlements";
 import type { PlanId } from "@/lib/plans";
+import { parsePlanId } from "@/lib/plan-selection";
+
+type SettingsPageProps = {
+  searchParams: Promise<{
+    plan?: string | string[];
+    planSetup?: string | string[];
+  }>;
+};
 
 function formatAccountCreatedAt(createdAt: number | null) {
   if (!createdAt) return null;
@@ -20,7 +28,9 @@ function formatAccountCreatedAt(createdAt: number | null) {
   });
 }
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: SettingsPageProps) {
   const user = await currentUser();
 
   if (!user) {
@@ -33,6 +43,9 @@ export default async function SettingsPage() {
     null;
   const primaryEmail = user.primaryEmailAddress?.emailAddress?.trim() || null;
   const accountCreatedAt = formatAccountCreatedAt(user.createdAt);
+  const params = await searchParams;
+  const suggestedPlanId = parsePlanId(params.plan);
+  const initialPlanSetupFailed = params.planSetup === "failed";
 
   let currentPlanId: PlanId | null = null;
   try {
@@ -127,14 +140,19 @@ export default async function SettingsPage() {
               Plan
             </h2>
             <p className="mt-gutter-xs text-body-sm text-text-secondary">
-              Switch between Free and Pro at any time. No payment is collected.
+              Switch between Free and Pro at any time. Billing is not
+              integrated, so switching plans does not collect payment.
             </p>
           </div>
         </div>
 
         <div className="p-gutter-lg">
           {currentPlanId ? (
-            <PlanSwitcher initialPlanId={currentPlanId} />
+            <PlanSwitcher
+              initialPlanId={currentPlanId}
+              suggestedPlanId={suggestedPlanId ?? undefined}
+              initialPlanSetupFailed={initialPlanSetupFailed}
+            />
           ) : (
             <p role="alert" className="text-body-sm text-error">
               Plan details are temporarily unavailable. Please try again later.

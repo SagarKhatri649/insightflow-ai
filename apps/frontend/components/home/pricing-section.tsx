@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import Link from "next/link";
+import PricingPlanCta from "@/components/home/pricing-plan-cta";
 import { PLANS } from "@/lib/plans";
 
 export default function PricingSection() {
@@ -18,7 +18,8 @@ export default function PricingSection() {
             Simple, transparent pricing
           </h2>
           <p className="text-pretty text-body-lg text-landing-text-secondary">
-            Choose Free or Pro and switch at any time. No payment is collected.
+            Choose Free or Pro and switch at any time. Billing is not
+            integrated, so switching plans does not collect payment.
           </p>
         </div>
 
@@ -92,12 +93,7 @@ export default function PricingSection() {
                 </div>
               </div>
 
-              <Link
-                href="/sign-up"
-                className="inline-flex w-full items-center justify-center whitespace-nowrap rounded-control bg-primary px-5 py-3 font-heading text-label-lg font-medium text-primary-foreground shadow-e2 transition-[background-color,box-shadow,transform] duration-200 hover:bg-accent-solid-hover hover:shadow-e3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0"
-              >
-                Get started
-              </Link>
+              <PricingPlanCta planId={plan.id} />
             </div>
           ))}
         </div>
@@ -106,8 +102,9 @@ export default function PricingSection() {
           id="pricing-availability"
           className="mx-auto mt-gutter-lg max-w-2xl text-center text-body-sm text-landing-text-secondary"
         >
-          Both plans are free to switch at any time and no payment is collected.
-          Plan limits apply to monthly processing and per-video chat usage.
+          Both plans are free to switch at any time. Billing is not integrated
+          and switching plans never collects payment. Plan limits apply to
+          monthly processing and per-video chat usage.
         </p>
       </div>
     </section>

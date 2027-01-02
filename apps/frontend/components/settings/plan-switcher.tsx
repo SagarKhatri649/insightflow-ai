@@ -2,9 +2,10 @@
 
 import { Check, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { switchCurrentUserPlan } from "@/actions/plan-actions";
 import { Button } from "@/components/ui/button";
+import { notifyPlanChange } from "@/lib/plan-sync";
 import { PLAN_CATALOG, PLANS, type PlanId } from "@/lib/plans";
 import { USAGE_REFRESH_EVENT } from "@/lib/usage-display";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
 type SwitchFeedback = {
   readonly kind: "success" | "error";
   readonly text: string;
+  readonly planId?: PlanId;
 };
 
 function switchErrorMessage(reason: string): string {
@@ -26,12 +28,30 @@ function switchErrorMessage(reason: string): string {
 
 export default function PlanSwitcher({
   initialPlanId,
-}: Readonly<{ initialPlanId: PlanId }>) {
+  suggestedPlanId,
+  initialPlanSetupFailed = false,
+}: Readonly<{
+  initialPlanId: PlanId;
+  suggestedPlanId?: PlanId;
+  initialPlanSetupFailed?: boolean;
+}>) {
   const router = useRouter();
   const [currentPlanId, setCurrentPlanId] = useState<PlanId>(initialPlanId);
   const [pendingPlanId, setPendingPlanId] = useState<PlanId | null>(null);
   const [feedback, setFeedback] = useState<SwitchFeedback | null>(null);
+  const lastInitialPlanIdRef = useRef(initialPlanId);
   const isPending = pendingPlanId !== null;
+
+  useEffect(() => {
+    if (lastInitialPlanIdRef.current === initialPlanId) return;
+    lastInitialPlanIdRef.current = initialPlanId;
+    setCurrentPlanId(initialPlanId);
+    setFeedback((current) =>
+      current?.kind === "success" && current.planId === initialPlanId
+        ? current
+        : null,
+    );
+  }, [initialPlanId]);
 
   async function handleSwitch(planId: PlanId) {
     if (planId === currentPlanId || isPending) return;
@@ -49,9 +69,11 @@ export default function PlanSwitcher({
       setCurrentPlanId(result.planId);
       setFeedback({
         kind: "success",
+        planId: result.planId,
         text: `You're now on the ${PLAN_CATALOG[result.planId].name} plan. Your existing usage history is preserved.`,
       });
       window.dispatchEvent(new Event(USAGE_REFRESH_EVENT));
+      notifyPlanChange();
       router.refresh();
     } catch {
       setFeedback({
@@ -73,13 +95,36 @@ export default function PlanSwitcher({
           </span>
         </p>
         <span className="rounded-chip border border-border bg-surface-2 px-gutter-sm py-gutter-xs text-label-sm text-text-secondary">
-          Free to switch - no payment collected
+          Free to switch - billing not integrated, no payment collected
         </span>
       </div>
+
+      {suggestedPlanId ? (
+        <p
+          role={
+            initialPlanSetupFailed && suggestedPlanId !== currentPlanId
+              ? "alert"
+              : "status"
+          }
+          className={cn(
+            "rounded-control border p-gutter-sm text-body-sm",
+            initialPlanSetupFailed && suggestedPlanId !== currentPlanId
+              ? "border-error bg-error-container text-on-error-container"
+              : "border-accent-subtle bg-accent-subtle text-on-accent-subtle",
+          )}
+        >
+          {suggestedPlanId === currentPlanId
+            ? `You selected ${PLAN_CATALOG[suggestedPlanId].name} on the pricing page. It is already your active plan, so no switch is necessary.`
+            : initialPlanSetupFailed
+              ? `We couldn't apply the ${PLAN_CATALOG[suggestedPlanId].name} plan automatically. Review the plan below if you want to switch.`
+              : `You selected ${PLAN_CATALOG[suggestedPlanId].name} on the pricing page. Review the plan below if you want to switch.`}
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-gutter-md md:grid-cols-2">
         {PLANS.map((plan) => {
           const isCurrent = plan.id === currentPlanId;
+          const isSuggested = plan.id === suggestedPlanId;
           const isThisPending = pendingPlanId === plan.id;
 
           return (
@@ -87,7 +132,7 @@ export default function PlanSwitcher({
               key={plan.id}
               className={cn(
                 "flex min-w-0 flex-col justify-between rounded-control border p-gutter-md",
-                isCurrent
+                isCurrent || isSuggested
                   ? "border-accent bg-surface-2"
                   : "border-border bg-surface-1",
               )}
@@ -106,6 +151,10 @@ export default function PlanSwitcher({
                     <span className="inline-flex shrink-0 items-center gap-gutter-xs rounded-chip border border-accent-subtle bg-accent-subtle px-gutter-sm py-gutter-2xs text-label-sm text-on-accent-subtle">
                       <Check aria-hidden="true" className="h-3.5 w-3.5" />
                       Current
+                    </span>
+                  ) : isSuggested ? (
+                    <span className="inline-flex shrink-0 items-center rounded-chip border border-accent bg-accent-subtle px-gutter-sm py-gutter-2xs text-label-sm text-on-accent-subtle">
+                      Selected
                     </span>
                   ) : null}
                 </div>
