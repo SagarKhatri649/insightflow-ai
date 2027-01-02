@@ -754,7 +754,18 @@ describe("unified chat allowance SQL boundary", () => {
     );
     const staleEnd = source.indexOf("async function loadActiveChatReservation");
     assert.ok(staleStart >= 0 && staleEnd > staleStart);
-    assert.ok(!source.slice(staleStart, staleEnd).includes("plan_id"));
+    const staleSource = source.slice(staleStart, staleEnd);
+    assert.ok(!staleSource.includes("plan_id"));
+    assert.ok(staleSource.includes("status = 'released'"));
+    assert.ok(
+      staleSource.includes("workspace_item_id = ${workspaceItemId}::uuid"),
+    );
+    assert.ok(staleSource.includes("AND user_id = ${userId}"));
+    assert.ok(staleSource.includes("AND status = 'pending'"));
+    assert.ok(staleSource.includes("created_at"));
+    assert.ok(
+      staleSource.includes("DEFAULT_CHAT_ALLOWANCE_PENDING_TTL_SECONDS"),
+    );
 
     const lifecycleStart = source.indexOf(
       "export async function completeChatAllowance",
@@ -763,6 +774,47 @@ describe("unified chat allowance SQL boundary", () => {
       "export async function getChatAllowanceSummary",
     );
     assert.ok(lifecycleStart >= 0 && lifecycleEnd > lifecycleStart);
-    assert.ok(!source.slice(lifecycleStart, lifecycleEnd).includes("plan_id"));
+    const lifecycleSource = source.slice(lifecycleStart, lifecycleEnd);
+    assert.ok(!lifecycleSource.includes("plan_id"));
+    assert.ok(lifecycleSource.includes("status = 'complete'"));
+    assert.ok(lifecycleSource.includes("status = 'released'"));
+    assert.ok(lifecycleSource.includes("AND user_id = ${params.userId}"));
+    assert.ok(lifecycleSource.includes("AND status = 'pending'"));
+  });
+
+  it("keeps ownership, request idempotency, and shared locks on the reservation path", () => {
+    const reserveStart = source.indexOf(
+      "export async function reserveChatAllowance",
+    );
+    const reserveEnd = source.indexOf(
+      "export async function completeChatAllowance",
+      reserveStart + 1,
+    );
+    assert.ok(reserveStart >= 0 && reserveEnd > reserveStart);
+    const reserveSource = source.slice(reserveStart, reserveEnd);
+
+    assert.ok(
+      reserveSource.includes("userPlanAdvisoryLockQuery(txn, params.userId)"),
+    );
+    assert.match(
+      reserveSource,
+      /SELECT id\s+FROM public\.workspace_items\s+WHERE id = \$\{params\.workspaceItemId\}::uuid\s+AND user_id = \$\{params\.userId\}\s+FOR UPDATE/,
+    );
+    assert.ok(
+      reserveSource.includes(
+        "WHERE existing.workspace_item_id = ${params.workspaceItemId}::uuid",
+      ),
+    );
+    assert.ok(
+      reserveSource.includes("AND existing.user_id = ${params.userId}"),
+    );
+    assert.ok(
+      reserveSource.includes(
+        "AND existing.request_id = ${params.requestId}::uuid",
+      ),
+    );
+    assert.ok(
+      reserveSource.includes("AND existing.status IN ('pending', 'complete')"),
+    );
   });
 });

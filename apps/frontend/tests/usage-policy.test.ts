@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { resolveChatAllowancePlanSummary } from "../lib/chat-allowance-pure";
 import { FREE_PLAN, PRO_PLAN } from "../lib/plans";
 import {
   sanitizeSupadataAvailableLangs,
@@ -38,6 +39,7 @@ import {
   validateProcessingReferenceIds,
   validateProcessingReferences,
   type ChatAllowanceCountRecord,
+  type ChatAllowanceStatus,
   type ChatReplayCandidate,
   type ProcessingReplayCandidate,
 } from "../lib/usage-policy";
@@ -881,6 +883,278 @@ describe("unified per-video chat allowance across plan switches", () => {
     assert.equal(
       decideChatAllowanceAction(null, request, 10, freeLimit),
       "limit_reached",
+    );
+  });
+
+  type StoredChatReservation = {
+    readonly planId: "free" | "pro" | null;
+    readonly requestId: string;
+    readonly kind: ChatAllowanceCountRecord["kind"];
+    status: ChatAllowanceStatus;
+  };
+
+  function summaryFor(
+    planId: "free" | "pro",
+    records: readonly StoredChatReservation[],
+  ) {
+    const completedCount = countCompletedChatAllowance(records);
+    const occupiedCount = countOccupiedChatAllowance(records);
+    return resolveChatAllowancePlanSummary({
+      plan_id: planId,
+      pending_count: occupiedCount - completedCount,
+      completed_count: completedCount,
+    });
+  }
+
+  function replayCandidate(record: StoredChatReservation): ChatReplayCandidate {
+    return {
+      id: record.requestId,
+      workspaceItemId: WORKSPACE_ID,
+      userId: USER_ID,
+      requestId: record.requestId,
+      kind: record.kind,
+      status: record.status,
+    };
+  }
+
+  function actionFor(
+    planId: "free" | "pro",
+    records: readonly StoredChatReservation[],
+    requestId: string,
+  ) {
+    const current = records.find(
+      (record) =>
+        record.requestId === requestId &&
+        doesChatAllowanceOccupySlot(record.status),
+    );
+    return decideChatAllowanceAction(
+      current ? replayCandidate(current) : null,
+      { ...request, requestId },
+      countOccupiedChatAllowance(records),
+      planId === "free" ? freeLimit : proLimit,
+    );
+  }
+
+  it("preserves pending and completed history through a Free to Pro to Free round trip", () => {
+    const records: StoredChatReservation[] = Array.from(
+      { length: 4 },
+      (_, index) => ({
+        planId: "free" as const,
+        requestId: `free-complete-${index}`,
+        kind: "chat" as const,
+        status: "complete" as const,
+      }),
+    );
+    records.push({
+      planId: "free",
+      requestId: "free-pending-1",
+      kind: "suggested",
+      status: "pending",
+    });
+
+    assert.deepEqual(summaryFor("free", records), {
+      limit: 10,
+      pendingCount: 1,
+      completedCount: 4,
+      remainingSlots: 5,
+    });
+    assert.deepEqual(summaryFor("pro", records), {
+      limit: 35,
+      pendingCount: 1,
+      completedCount: 4,
+      remainingSlots: 30,
+    });
+
+    for (let index = 0; index < 5; index += 1) {
+      records.push({
+        planId: "pro",
+        requestId: `pro-complete-${index}`,
+        kind: index % 2 === 0 ? "chat" : "suggested",
+        status: "complete",
+      });
+    }
+    for (let index = 0; index < 25; index += 1) {
+      const requestId = `pro-pending-${index}`;
+      assert.equal(actionFor("pro", records, requestId), "reserve");
+      records.push({
+        planId: "pro",
+        requestId,
+        kind: index % 2 === 0 ? "chat" : "suggested",
+        status: "pending",
+      });
+    }
+
+    assert.equal(actionFor("pro", records, "pro-over-limit"), "limit_reached");
+    assert.deepEqual(summaryFor("pro", records), {
+      limit: 35,
+      pendingCount: 26,
+      completedCount: 9,
+      remainingSlots: 0,
+    });
+
+    const historyBeforeDowngrade = records.map((record) => ({ ...record }));
+    assert.deepEqual(summaryFor("free", records), {
+      limit: 10,
+      pendingCount: 26,
+      completedCount: 9,
+      remainingSlots: 0,
+    });
+    assert.deepEqual(records, historyBeforeDowngrade);
+    assert.equal(
+      actionFor("free", records, "free-over-limit"),
+      "limit_reached",
+    );
+    assert.equal(
+      records.filter((record) => record.planId === "pro").length,
+      30,
+    );
+    assert.equal(
+      records.filter((record) => record.planId === "free").length,
+      5,
+    );
+
+    for (const record of records) {
+      if (record.status !== "pending") {
+        continue;
+      }
+      assert.equal(canTransitionChatAllowance(record.status, "released"), true);
+      record.status = "released";
+    }
+
+    assert.deepEqual(summaryFor("free", records), {
+      limit: 10,
+      pendingCount: 0,
+      completedCount: 9,
+      remainingSlots: 1,
+    });
+    assert.equal(actionFor("free", records, "free-after-release"), "reserve");
+    records.push({
+      planId: "free",
+      requestId: "free-after-release",
+      kind: "chat",
+      status: "pending",
+    });
+    assert.deepEqual(summaryFor("free", records), {
+      limit: 10,
+      pendingCount: 1,
+      completedCount: 9,
+      remainingSlots: 0,
+    });
+    assert.equal(actionFor("free", records, "free-at-cap"), "limit_reached");
+  });
+
+  it("completes or releases outstanding Pro reservations after switching to Free", () => {
+    const records: StoredChatReservation[] = [
+      {
+        planId: "pro",
+        requestId: "complete-after-switch",
+        kind: "chat",
+        status: "pending",
+      },
+      {
+        planId: "pro",
+        requestId: "release-after-switch",
+        kind: "suggested",
+        status: "pending",
+      },
+    ];
+
+    assert.deepEqual(summaryFor("free", records), {
+      limit: 10,
+      pendingCount: 2,
+      completedCount: 0,
+      remainingSlots: 8,
+    });
+
+    const toComplete = records[0];
+    const toRelease = records[1];
+    assert.ok(toComplete);
+    assert.ok(toRelease);
+
+    assert.equal(
+      canTransitionChatAllowance(toComplete.status, "complete"),
+      true,
+    );
+    toComplete.status = "complete";
+    assert.equal(
+      canTransitionChatAllowance(toRelease.status, "released"),
+      true,
+    );
+    toRelease.status = "released";
+
+    assert.deepEqual(
+      records.map((record) => record.planId),
+      ["pro", "pro"],
+    );
+    assert.deepEqual(summaryFor("free", records), {
+      limit: 10,
+      pendingCount: 0,
+      completedCount: 1,
+      remainingSlots: 9,
+    });
+  });
+
+  it("keeps replay precedence and ownership checks after downgrading at the Free cap", () => {
+    const pending: StoredChatReservation = {
+      planId: "pro",
+      requestId: REQUEST_ID,
+      kind: "chat",
+      status: "pending",
+    };
+    const records: StoredChatReservation[] = [
+      ...Array.from({ length: 9 }, (_, index) => ({
+        planId: "free" as const,
+        requestId: `free-complete-${index}`,
+        kind: "chat" as const,
+        status: "complete" as const,
+      })),
+      pending,
+    ];
+    const candidate = replayCandidate(pending);
+
+    assert.equal(actionFor("free", records, REQUEST_ID), "replay");
+    assert.equal(
+      decideChatAllowanceAction(
+        candidate,
+        { ...request, requestId: REQUEST_ID },
+        10,
+        freeLimit,
+      ),
+      "replay",
+    );
+    assert.equal(
+      decideChatAllowanceAction(
+        { ...candidate, userId: OTHER_USER_ID },
+        { ...request, requestId: REQUEST_ID },
+        10,
+        freeLimit,
+      ),
+      "limit_reached",
+    );
+    assert.equal(
+      decideChatAllowanceAction(
+        { ...candidate, workspaceItemId: OTHER_WORKSPACE_ID },
+        { ...request, requestId: REQUEST_ID },
+        10,
+        freeLimit,
+      ),
+      "limit_reached",
+    );
+    assert.equal(
+      decideChatAllowanceAction(
+        candidate,
+        { ...request, requestId: OTHER_REQUEST_ID },
+        10,
+        freeLimit,
+      ),
+      "limit_reached",
+    );
+    assert.equal(
+      decideChatRequestReplay(
+        { ...candidate, status: "released" },
+        { ...request, requestId: REQUEST_ID },
+      ),
+      "none",
     );
   });
 });

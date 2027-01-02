@@ -52,6 +52,40 @@ describe("shared-ledger SQL boundary", () => {
     assert.match(source, /resolveProcessingBalance/);
     assert.doesNotMatch(source, /AND\s+plan_id\s*=/);
   });
+
+  it("serializes processing reservations with the shared plan lock", () => {
+    const source = readFileSync(
+      path.join(process.cwd(), "lib", "usage.ts"),
+      "utf8",
+    );
+    const reserveStart = source.indexOf(
+      "export async function reserveProcessingAllowance(",
+    );
+    const reserveEnd = source.indexOf(
+      "export async function finalizeProcessingReservation(",
+      reserveStart + 1,
+    );
+    assert.ok(reserveStart >= 0 && reserveEnd > reserveStart);
+    const reserveSource = source.slice(reserveStart, reserveEnd);
+    const lockIndex = reserveSource.indexOf(
+      "userPlanAdvisoryLockQuery(txn, params.userId)",
+    );
+    const periodInsertIndex = reserveSource.indexOf(
+      "INSERT INTO public.usage_periods",
+    );
+
+    assert.notEqual(lockIndex, -1);
+    assert.notEqual(periodInsertIndex, -1);
+    assert.ok(lockIndex < periodInsertIndex);
+    assert.match(
+      reserveSource,
+      /ON CONFLICT \(user_id, period_start\) DO UPDATE/,
+    );
+    assert.match(
+      reserveSource,
+      /usage_periods\.reserved_ms\s*\+\s*usage_periods\.consumed_ms\s*\+\s*EXCLUDED\.reserved_ms <= EXCLUDED\.included_ms/,
+    );
+  });
 });
 
 describe("lifecycle display-plan resilience", () => {
@@ -248,16 +282,91 @@ describe("processing usage preservation across round-trip switches", () => {
       reservedMs: 5 * MINUTE,
       consumedMs: 25 * MINUTE,
     };
+    const originalLedger = { ...ledger };
+
+    const freeBefore = resolveProcessingBalance("user_1", ledger, FREE_PLAN);
+    assert.equal(freeBefore.includedMs, 60 * MINUTE);
+    assert.equal(freeBefore.consumedMs, 25 * MINUTE);
+    assert.equal(freeBefore.reservedMs, 5 * MINUTE);
+    assert.equal(freeBefore.remainingMs, 30 * MINUTE);
+
+    const freeStoredIncluded = processingIncludedHighWaterMs(
+      60 * MINUTE,
+      FREE_PLAN,
+    );
+    assert.equal(freeStoredIncluded, 60 * MINUTE);
 
     const pro = resolveProcessingBalance("user_1", ledger, PRO_PLAN);
+    assert.equal(pro.includedMs, 600 * MINUTE);
     assert.equal(pro.consumedMs, 25 * MINUTE);
     assert.equal(pro.reservedMs, 5 * MINUTE);
     assert.equal(pro.remainingMs, 570 * MINUTE);
 
-    const free = resolveProcessingBalance("user_1", ledger, FREE_PLAN);
-    assert.equal(free.consumedMs, 25 * MINUTE);
-    assert.equal(free.reservedMs, 5 * MINUTE);
-    assert.equal(free.remainingMs, 30 * MINUTE);
+    const proStoredIncluded = processingIncludedHighWaterMs(
+      freeStoredIncluded,
+      PRO_PLAN,
+    );
+    assert.equal(proStoredIncluded, 600 * MINUTE);
+
+    const freeAfter = resolveProcessingBalance("user_1", ledger, FREE_PLAN);
+    assert.equal(freeAfter.includedMs, 60 * MINUTE);
+    assert.equal(freeAfter.consumedMs, 25 * MINUTE);
+    assert.equal(freeAfter.reservedMs, 5 * MINUTE);
+    assert.equal(freeAfter.remainingMs, 30 * MINUTE);
+
+    assert.equal(
+      processingIncludedHighWaterMs(proStoredIncluded, FREE_PLAN),
+      600 * MINUTE,
+    );
+    assert.deepEqual(ledger, originalLedger);
+  });
+
+  it("blocks new processing when committed usage exceeds downgraded Free", () => {
+    const ledger = {
+      ...PERIOD,
+      reservedMs: 15 * MINUTE,
+      consumedMs: 50 * MINUTE,
+    };
+    const originalLedger = { ...ledger };
+    const committed = {
+      reservedMs: ledger.reservedMs,
+      consumedMs: ledger.consumedMs,
+    };
+
+    assert.equal(
+      canReserveProcessingAllowance(FREE_PLAN, committed, 1 * MINUTE),
+      false,
+    );
+    assert.equal(
+      canReserveProcessingAllowance(PRO_PLAN, committed, 535 * MINUTE),
+      true,
+    );
+    assert.equal(
+      canReserveProcessingAllowance(PRO_PLAN, committed, 536 * MINUTE),
+      false,
+    );
+
+    const freeBalance = resolveProcessingBalance("user_1", ledger, FREE_PLAN);
+    assert.equal(freeBalance.includedMs, 60 * MINUTE);
+    assert.equal(freeBalance.reservedMs, 15 * MINUTE);
+    assert.equal(freeBalance.consumedMs, 50 * MINUTE);
+    assert.equal(freeBalance.remainingMs, 0);
+    assert.deepEqual(ledger, originalLedger);
+
+    const afterRelease = {
+      reservedMs: 0,
+      consumedMs: ledger.consumedMs,
+    };
+    assert.equal(
+      canReserveProcessingAllowance(FREE_PLAN, afterRelease, 10 * MINUTE),
+      true,
+    );
+    assert.equal(
+      canReserveProcessingAllowance(FREE_PLAN, afterRelease, 11 * MINUTE),
+      false,
+    );
+    assert.equal(ledger.reservedMs, 15 * MINUTE);
+    assert.equal(ledger.consumedMs, 50 * MINUTE);
   });
 });
 
